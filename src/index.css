@@ -3,21 +3,28 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: dark;
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #1d2935;
-  background: #f7f8fa;
+  color: #e5edf2;
+  background: #0d151c;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
   font-weight: 400;
-  --ink: #1d2935;
-  --muted: #78838f;
-  --line: #e8ebef;
-  --green: #23896e;
-  --navy: #172f40;
-  --paper: #fff;
+  --ink: #e5edf2;
+  --muted: #a0adb6;
+  --line: #2a3943;
+  --green: #42bd96;
+  --navy: #142c3a;
+  --paper: #16222b;
+  --page: #0d151c;
+  --surface: #16222b;
+  --surface-raised: #1c2a34;
+  --surface-hover: #22313b;
+  --control: #101a21;
+  --subtle: #81909a;
 }
 
 * { box-sizing: border-box; }
@@ -29,7 +36,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .app-shell { min-height: 100vh; min-height: 100dvh; }
 .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 4; width: 248px; display: flex; flex-direction: column; padding: 28px 17px 20px; background: #fff; border-right: 1px solid var(--line); }
 .brand { display: flex; align-items: center; padding: 0 10px; }
-.brand-logo { display: block; width: 100%; max-width: 192px; max-height: 110px; object-fit: contain; object-position: left center; }
+.brand-logo { display: block; width: 100%; max-width: 192px; max-height: 110px; padding: 4px; border-radius: 8px; background: #fff; object-fit: contain; object-position: left center; }
 .side-nav { display: grid; gap: 5px; margin-top: 45px; }
 .nav-item { width: 100%; display: flex; align-items: center; gap: 13px; padding: 12px 13px; border: 0; border-radius: 9px; background: transparent; color: #707c87; text-align: left; font-size: 13px; font-weight: 550; }
 .nav-item:hover { background: #f6f8f8; color: var(--ink); }
@@ -420,3 +427,136 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   .revenue-periods strong { font-size: 10px; }
   .status-report-grid .status { font-size: 8px; }
 }
+
+body, .app-shell { color: var(--ink); background: var(--page); }
+.sidebar, .topbar, .bottom-nav, .stat-card, .panel, .calendar-agenda, .customer-card,
+.report-total, .install-note, .modal, .action-menu, .customer-picker-menu, .toast {
+  color: var(--ink);
+  background: var(--surface);
+}
+.sidebar, .topbar, .bottom-nav, .panel, .stat-card, .customer-card, .report-total,
+.install-note, .modal-header, .calendar-agenda, .profile-metrics div, .action-menu,
+.customer-picker-menu, .searchbox, .toolbar select, .toolbar > input, .today-button,
+.segmented, .customer-picker-trigger, .field input, .field select, .field textarea,
+.price-presets button, .money-input, .date-quick-options button, .address-quick-options button {
+  border-color: var(--line);
+}
+.sidebar { border-right-color: var(--line); }
+.topbar, .bottom-nav { background: rgba(18, 28, 36, .97); }
+.bottom-nav button { color: var(--subtle); }
+.bottom-nav button.active, .text-button, .clear-filters { color: #57c8a4; }
+.nav-item { color: #a2afb8; }
+.nav-item:hover, .icon-button:hover { color: var(--ink); background: var(--surface-hover); }
+.nav-item.active { color: #69d6b3; background: #1b382f; }
+.sidebar-note, .desktop-footer, .breadcrumb, .eyebrow, .stat-label, .stat-sub,
+.booking-time span, .booking-main span, .booking-main i, .list-meta, .filter-icon,
+.weekday-row span, .agenda-date strong, .agenda-time, .agenda-event small,
+.customer-count, .customer-card > span, .customer-stats, .profile-metrics span,
+.profile-section h4, .profile-booking small, .report-total span, .source-row span,
+.settings-heading p, .backup-meta span, .offline-card li, .install-note p,
+.form-section-title small, .field small, .customer-picker-option small,
+.customer-picker-empty, .month-cell.outside .day-number {
+  color: var(--subtle);
+}
+.breadcrumb strong, .page-heading h1, .stat-value, .section-heading h2,
+.booking-time strong, .booking-main strong, .list-item-side > strong,
+.calendar-title-controls > strong, .day-number, .agenda-date span,
+.agenda-event b, .customer-card > strong, .profile-header h3,
+.profile-metrics strong, .vehicle-line, .profile-booking b, .report-total strong,
+.source-row strong, .source-row > b, .service-row > div:first-child,
+.service-row b, .status-report-grid strong, .settings-heading h2,
+.settings-heading h3, .backup-meta strong, .install-note strong,
+.modal-header h2, .form-section-title strong, .customer-picker-option {
+  color: var(--ink);
+}
+.button.secondary, .today-button, .segmented, .customer-picker-trigger,
+.field input, .field select, .field textarea, .searchbox, .toolbar select,
+.toolbar > input, .price-presets button, .money-input,
+.date-quick-options button, .address-quick-options button {
+  color: #d3dde3;
+  background: var(--control);
+}
+.button.secondary:hover, .customer-picker-option:hover, .customer-picker-option.selected,
+.price-presets button:hover, .price-presets button.selected,
+.date-quick-options button:hover, .date-quick-options button.selected,
+.address-quick-options button:hover, .address-quick-options button.selected {
+  border-color: #3d806b;
+  color: #78d9b8;
+  background: #1b382f;
+}
+.stat-icon.blue { color: #91b9ef; background: #22364b; }
+.stat-icon.orange { color: #e0b477; background: #3b3023; }
+.stat-icon.green { color: #81d1a7; background: #20392e; }
+.stat-icon.violet { color: #b5a7eb; background: #302b48; }
+.revenue-card { background: #153a48; }
+.booking-row, .booking-list-row, .agenda-event, .profile-booking,
+.source-row, .service-row { border-color: var(--line); }
+.booking-row:hover, .booking-list-row:hover { background: #1b2932; }
+.booking-avatar { color: #7ed2b2; background: #203a31; }
+.status-new { color: #e7c37d; background: #3b321f; }
+.status-completed { color: #83d2a7; background: #1f382c; }
+.status-cancelled { color: #eba2a5; background: #40282a; }
+.status-rescheduled { color: #b7b7f0; background: #2e2f4d; }
+.empty-icon { color: #82d1b3; background: #1d392f; }
+.empty-state > strong { color: #dce5e9; }
+.empty-state p { color: var(--subtle); }
+.alert { color: #f0aaaa; border-color: #67383b; background: #301f22; }
+.searchbox input, .money-input input { color: #e1e9ed; }
+.searchbox input::placeholder, .field input::placeholder { color: #71818b; }
+.toolbar select, .toolbar > input { color: #d3dde3; }
+.list-detail { color: #a6b3bb !important; }
+.icon-button { color: #a0adb6; }
+.action-menu { border-color: var(--line); background: var(--surface-raised); }
+.action-menu button { color: #ccd6dc; }
+.action-menu button:hover { background: #263640; }
+.action-menu .danger-text { color: #f0a2a4; border-color: var(--line); }
+.calendar-title-controls > strong { color: #e2e9ed; }
+.today-button { color: #c2cdd3; }
+.segmented button { color: #9baab3; }
+.segmented button.selected { color: #78d9b8; background: #1b382f; }
+.month-cell { border-color: var(--line); }
+.month-cell.outside { background: #121d25; }
+.day-number { color: #c4d0d6; }
+.calendar-event { color: #8bd1b5; background: #1d392f; }
+.event-completed { color: #8fd9ac; background: #20392d; }
+.event-cancelled { color: #efa5a7; background: #40282a; }
+.event-rescheduled { color: #bebaf0; background: #2e2f4d; }
+.more-events { color: #a9b8b4; }
+.agenda-date, .agenda-day + .agenda-day, .calendar-agenda.week .agenda-date {
+  border-color: var(--line);
+}
+.agenda-date span { color: #d7e0e5; }
+.agenda-event b { color: #dce5e9; }
+.agenda-empty { color: var(--subtle); }
+.customer-card-top { color: #8998a1; }
+.customer-card:hover { border-color: #3e7664; }
+.customer-stats { border-color: var(--line); }
+.profile-header a { color: #6fd3af; }
+.profile-section h4 { color: #a5b2ba; }
+.vehicle-line, .profile-booking { color: #cbd6dc; }
+.profile-booking b { color: #d8e2e7; }
+.source-row strong, .source-row > b { color: #cbd6dc; }
+.service-row > div:first-child { color: #cbd6dc; }
+.bar-track { background: #263640; }
+.bar-track span { background: #42bd96; }
+.status-report-grid > div, .backup-meta { background: var(--surface-raised); }
+.settings-icon { color: #75d1b1; background: #1d392f; }
+.settings-icon.muted-icon { color: #9bb9dc; background: #233448; }
+.settings-divider, .offline-card ul { border-color: var(--line); }
+.offline-card li { color: #a7b3ba; }
+.install-note { border-color: var(--line); }
+.modal-backdrop { background: rgba(2, 8, 12, .72); }
+.modal-header { background: rgba(22, 34, 43, .97); }
+.form-section-title { border-color: var(--line); }
+.form-section-title > span { color: #7dd2b3; background: #1d392f; }
+.field { color: #c1cdd3; }
+.field input:focus, .field select:focus, .field textarea:focus,
+.money-input:focus-within { border-color: #48a987; box-shadow: 0 0 0 3px rgba(68, 158, 125, .18); }
+.customer-picker-trigger svg { color: #a1afb7; }
+.customer-picker-option:hover, .customer-picker-option.selected { background: #1b382f; }
+.customer-picker-empty { color: var(--subtle); }
+.required { color: #f19b91; }
+.history-note { color: #c0b9ec; background: #292844; }
+.form-actions { border-color: var(--line); }
+.toast { color: #8fe0bc; border-color: #315a49; background: #182b25; }
+.toast svg { color: #78d5a8; }
