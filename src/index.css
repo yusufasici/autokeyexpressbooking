@@ -36,7 +36,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .app-shell { min-height: 100vh; min-height: 100dvh; }
 .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 4; width: 248px; display: flex; flex-direction: column; padding: 28px 17px 20px; background: #fff; border-right: 1px solid var(--line); }
 .brand { display: flex; align-items: center; padding: 0 10px; }
-.brand-logo { display: block; width: 100%; max-width: 192px; max-height: 110px; padding: 4px; border-radius: 8px; background: #fff; object-fit: contain; object-position: left center; }
+.brand-logo { display: block; width: 100%; max-width: 192px; max-height: 110px; object-fit: contain; object-position: left center; }
 .side-nav { display: grid; gap: 5px; margin-top: 45px; }
 .nav-item { width: 100%; display: flex; align-items: center; gap: 13px; padding: 12px 13px; border: 0; border-radius: 9px; background: transparent; color: #707c87; text-align: left; font-size: 13px; font-weight: 550; }
 .nav-item:hover { background: #f6f8f8; color: var(--ink); }
