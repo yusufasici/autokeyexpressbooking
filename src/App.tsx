@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent,
 import {
   ArrowDownToLine, ArrowRight, BarChart3, CalendarDays, Check,
   ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileText, Filter, LayoutDashboard,
-  MoreHorizontal, Plus, Search, Settings, Users, Wrench, X, Upload
+  MoreHorizontal, Plus, Search, Settings, Users, X, Upload
 } from 'lucide-react'
 import { deleteBooking, getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, saveBooking, saveCustomer, setLastBackupDate } from './db'
 import type { BackupData, Booking, BookingStatus, Customer, CustomerSource, Page, ServiceType, TimeQualifier } from './types'
@@ -394,7 +394,7 @@ function downloadFile(filename: string, data: string, type: string) {
 }
 
 function Brand({ compact = false }: { compact?: boolean }) {
-  return <div className={`brand ${compact ? 'brand-compact' : ''}`}><div className="brand-mark"><Wrench size={20} /></div><div><strong>AutoKey Express</strong><small>JOB MANAGER</small></div></div>
+  return <div className={`brand ${compact ? 'brand-compact' : ''}`}><img className="brand-logo" src={`${import.meta.env.BASE_URL}brand/wordmark.png`} alt="AutoKey Express" /></div>
 }
 
 function Dashboard({ bookings, today, todays, upcoming, completed, revenue, onAdd, onOpen, onPage }: {
