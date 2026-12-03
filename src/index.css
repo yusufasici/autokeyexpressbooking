@@ -408,7 +408,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   .form-grid.two { gap: 9px; }
   .form-grid.vehicle-grid { gap: 7px; }
   .field { font-size: 9px; }
-  .field input, .field select { height: 40px; padding: 0 8px; font-size: 10px; }
+  .field input, .field select { height: 40px; padding: 0 8px; font-size: 10px; }   .booking-form input:focus { font-size: 16px; }
   .customer-picker-trigger { height: 40px; padding: 0 8px; font-size: 10px; }
   .price-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .price-presets button { min-height: 36px; font-size: 10px; }
