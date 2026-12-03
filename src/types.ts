@@ -1,0 +1,57 @@
+export const STATUSES = ['New', 'Completed', 'Cancelled', 'Rescheduled'] as const
+export const SOURCES = ['Call / Text', 'WhatsApp', 'Facebook Marketplace', 'Facebook Business'] as const
+export const SERVICES = ['All keys lost', 'Spare key / duplication', 'Key programming', 'Lockout', 'Other'] as const
+
+export type BookingStatus = typeof STATUSES[number]
+export type CustomerSource = typeof SOURCES[number]
+export type ServiceType = typeof SERVICES[number]
+export type TimeQualifier = 'Before' | 'After'
+
+export interface AppointmentHistory {
+  date: string
+  time: string
+  timeQualifier?: TimeQualifier
+  changedAt: string
+}
+
+export interface Booking {
+  id: string
+  customerId: string
+  customerName: string
+  phone: string
+  year: string
+  make: string
+  model: string
+  service: ServiceType
+  source: CustomerSource
+  priceOne: number | null
+  priceTwo: number | null
+  priceSelection?: 'one' | 'two' | 'custom'
+  agreedPrice: number | null
+  address: string
+  date: string
+  time: string
+  timeQualifier?: TimeQualifier
+  notes: string
+  status: BookingStatus
+  history: AppointmentHistory[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Customer {
+  id: string
+  name: string
+  phone: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BackupData {
+  version: 1
+  exportedAt: string
+  customers: Customer[]
+  bookings: Booking[]
+}
+
+export type Page = 'Dashboard' | 'Calendar' | 'Bookings' | 'Customers' | 'Reports' | 'Settings'
