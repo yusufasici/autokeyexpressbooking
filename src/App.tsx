@@ -25,7 +25,13 @@ const emptyForm = {
   address: '', date: '', time: '', timeQualifier: '' as '' | TimeQualifier, notes: '', status: 'New' as BookingStatus
 }
 type BookingForm = typeof emptyForm
-const PRICE_PRESETS = ['$150 - $225', '$200 - $300', '$120 - $180', '$175 - $250'] as const
+const PRICE_PRESETS = [
+  { label: '$150 - $225', startingPrice: '150' },
+  { label: '$200 - $300', startingPrice: '200' },
+  { label: '$120 - $180', startingPrice: '120' },
+  { label: '$175 - $250', startingPrice: '175' }
+] as const
+const SINGLE_PRICE_OPTIONS = ['100', '120', '150', '175', '200', '225', '250', '300'] as const
 const ADDRESS_PRESETS = [
   { label: 'Dukkan', address: '1270 Finch Ave W. Unit 5' },
   { label: 'Ev', address: '28 Eugenia Court' },
@@ -534,15 +540,20 @@ function BookingModal({ form, editing, customers, error, onChange, onChooseCusto
       {form.make === 'Other' && <Field label="Enter make" required><input value={form.makeOther} onChange={setText('makeOther')} required placeholder="Type vehicle make" /></Field>}
       {form.model === 'Other' && form.make !== 'Other' && <Field label="Enter model"><input value={form.modelOther} onChange={setText('modelOther')} placeholder="Type vehicle model (optional)" /></Field>}
       <div className="form-grid two"><Field label="Service type" required><select value={form.service} onChange={setText('service')}>{SERVICES.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Customer source" required><select value={form.source} onChange={setText('source')}>{SOURCES.map(item => <option key={item}>{item}</option>)}</select></Field></div>
-      <div className="form-section-title"><span>03</span><div><strong>Pricing</strong><small>Select a range for reference, then enter the exact agreed price</small></div></div>
+      <div className="form-section-title"><span>03</span><div><strong>Pricing</strong><small>Choose a range or single price, then adjust the amount if needed</small></div></div>
       <div className="price-presets" aria-label="Quick price ranges">{PRICE_PRESETS.map(preset => <button
-        key={preset}
+        key={preset.label}
         type="button"
-        className={selectedPricePreset === preset ? 'selected' : ''}
-        aria-pressed={selectedPricePreset === preset}
-        onClick={() => { setSelectedPricePreset(preset); onChange('customPrice', '') }}
-      >{preset}</button>)}</div>
-      <Field label="Custom price"><div className="money-input custom-price-input"><b>$</b><input type="number" min="0" step="0.01" value={form.customPrice} onChange={setText('customPrice')} placeholder="Optional" aria-label="Custom price" /></div></Field>
+        className={selectedPricePreset === preset.label ? 'selected' : ''}
+        aria-pressed={selectedPricePreset === preset.label}
+        onClick={() => { setSelectedPricePreset(preset.label); onChange('customPrice', preset.startingPrice) }}
+      >{preset.label}</button>)}</div>
+      <Field label="Single price"><select
+        aria-label="Single price"
+        value={!selectedPricePreset && SINGLE_PRICE_OPTIONS.some(price => price === form.customPrice) ? form.customPrice : ''}
+        onChange={event => { setSelectedPricePreset(''); onChange('customPrice', event.target.value) }}
+      ><option value="">Choose a price (optional)</option>{SINGLE_PRICE_OPTIONS.map(price => <option key={price} value={price}>${price}</option>)}</select></Field>
+      <Field label="Custom price"><div className="money-input custom-price-input"><b>$</b><input type="number" min="0" step="0.01" value={form.customPrice} onChange={event => { setSelectedPricePreset(''); onChange('customPrice', event.target.value) }} placeholder="Optional" aria-label="Custom price" /></div></Field>
       <div className="form-section-title"><span>04</span><div><strong>Appointment</strong><small>When and where?</small></div></div>
       <div className="address-field"><Field label="Service address"><input value={form.address} onChange={setText('address')} placeholder="Optional address" /></Field><div className="address-quick-options" aria-label="Address shortcuts">{ADDRESS_PRESETS.map(preset => <button key={preset.label} type="button" className={form.address === preset.address ? 'selected' : ''} aria-pressed={form.address === preset.address} onClick={() => onChange('address', preset.address)}>{preset.label}</button>)}</div></div>
       <div className="form-grid two"><div><Field label="Appointment date" required><input type="date" value={form.date} onChange={setText('date')} required /></Field><div className="date-quick-options"><button type="button" className={form.date === todayDate ? 'selected' : ''} aria-pressed={form.date === todayDate} onClick={() => onChange('date', todayDate)}>Today</button><button type="button" className={form.date === tomorrowKey ? 'selected' : ''} aria-pressed={form.date === tomorrowKey} onClick={() => onChange('date', tomorrowKey)}>Tomorrow</button></div></div><Field label="Appointment time" required><div className="time-field-controls"><select aria-label="Appointment time" value={form.time} onChange={setText('time')} required><option value="">Select time</option>{availableTimes.map(slot => <option key={slot.value} value={slot.value}>{slot.label}</option>)}</select><select aria-label="Time preference (optional)" value={form.timeQualifier} onChange={setText('timeQualifier')}><option value="">No preference</option><option value="Before">Before</option><option value="After">After</option></select></div></Field></div>
