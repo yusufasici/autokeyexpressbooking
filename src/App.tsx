@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type Ref } from 'react'
 import {
   ArrowDownToLine, ArrowRight, BarChart3, CalendarDays, Check,
   ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileText, Filter, LayoutDashboard,
   MoreHorizontal, Plus, Search, Settings, Users, X, Upload
 } from 'lucide-react'
 import { deleteBooking, getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, saveBooking, saveCustomer, setLastBackupDate } from './db'
-import type { BackupData, Booking, BookingStatus, Customer, CustomerSource, Page, ServiceType, TimeQualifier } from './types'
+import type { BackupData, Booking, BookingStatus, Customer, CustomerSource, ItemToolVendor, Page, ServiceType, TimeQualifier } from './types'
 import { SERVICES, SOURCES, STATUSES } from './types'
 import { VEHICLE_MAKES, VEHICLE_MODELS } from './vehicleCatalog'
 
@@ -21,6 +21,7 @@ const navigation: { name: Page; icon: typeof LayoutDashboard }[] = [
 const emptyForm = {
   customerId: '', customerName: '', phone: '', customerSearch: '', year: '', make: '', makeOther: '', model: '', modelOther: '',
   service: SERVICES[0] as ServiceType, source: SOURCES[0] as CustomerSource,
+  itemToolNeeded: false, itemToolVendor: '' as '' | ItemToolVendor,
   customPrice: '',
   address: '', date: '', time: '', timeQualifier: '' as '' | TimeQualifier, notes: '', status: 'New' as BookingStatus
 }
@@ -98,6 +99,9 @@ function isBackupData(value: unknown): value is BackupData {
     typeof item.year === 'string' && typeof item.make === 'string' && typeof item.model === 'string' &&
     SERVICES.includes(item.service as ServiceType) && SOURCES.includes(item.source as CustomerSource) &&
     STATUSES.includes(item.status as BookingStatus) &&
+    (item.itemToolNeeded === undefined || typeof item.itemToolNeeded === 'boolean') &&
+    (item.itemToolVendor === undefined || item.itemToolVendor === 'KeyDirect' || item.itemToolVendor === 'Maple Leaf') &&
+    (item.itemToolNeeded !== true || item.itemToolVendor === 'KeyDirect' || item.itemToolVendor === 'Maple Leaf') &&
     (item.priceSelection === undefined || item.priceSelection === 'one' || item.priceSelection === 'two' || item.priceSelection === 'custom') &&
     (item.priceOne === null || (typeof item.priceOne === 'number' && Number.isFinite(item.priceOne) && item.priceOne >= 0)) &&
     (item.priceTwo === null || (typeof item.priceTwo === 'number' && Number.isFinite(item.priceTwo) && item.priceTwo >= 0)) &&
@@ -184,7 +188,7 @@ export default function App() {
       customerId: booking.customerId, customerName: booking.customerName, phone: booking.phone, customerSearch: '',
       year: booking.year, make: makeIsListed ? booking.make : 'Other', makeOther: makeIsListed ? '' : booking.make,
       model: modelIsListed ? booking.model : 'Other', modelOther: modelIsListed ? '' : booking.model, service: booking.service,
-      source: booking.source,
+      source: booking.source, itemToolNeeded: booking.itemToolNeeded ?? false, itemToolVendor: booking.itemToolVendor ?? '',
       customPrice: booking.agreedPrice?.toString() ?? '', address: booking.address, date: booking.date,
       time: booking.time, timeQualifier: booking.timeQualifier ?? '', notes: booking.notes, status: booking.status
     })
@@ -225,6 +229,10 @@ export default function App() {
       setError('Enter a valid agreed price of $0 or more.')
       return
     }
+    if (form.itemToolNeeded && !form.itemToolVendor) {
+      setError('Choose KeyDirect or Maple Leaf for the item tool.')
+      return
+    }
     const vehicleMake = form.make === 'Other' ? form.makeOther.trim() : form.make.trim()
     const vehicleModel = form.model === 'Other' ? form.modelOther.trim() : form.model.trim()
     if (!vehicleMake) {
@@ -251,7 +259,9 @@ export default function App() {
       const booking: Booking = {
         id: editing?.id ?? newId(), customerId: customer.id, customerName: customer.name, phone: customer.phone,
         year: form.year.trim(), make: vehicleMake, model: vehicleModel, service: form.service,
-        source: form.source, priceOne: editing?.priceOne ?? null, priceTwo: editing?.priceTwo ?? null,
+        source: form.source, itemToolNeeded: form.itemToolNeeded,
+        itemToolVendor: form.itemToolNeeded ? form.itemToolVendor || undefined : undefined,
+        priceOne: editing?.priceOne ?? null, priceTwo: editing?.priceTwo ?? null,
         priceSelection: editing?.priceSelection ?? 'custom', agreedPrice, address: form.address.trim(),
         date: form.date, time: form.time, timeQualifier: form.timeQualifier || undefined, notes: form.notes.trim(),
         status: appointmentChanged && form.status !== 'Cancelled' && form.status !== 'Completed' ? 'Rescheduled' : form.status,
@@ -315,8 +325,8 @@ export default function App() {
     setToast('Backup exported')
   }
   function exportCsv() {
-    const headers = ['Customer', 'Phone', 'Vehicle year', 'Make', 'Model', 'Service', 'Source', 'Status', 'Date', 'Time', 'Address', 'Agreed price (CAD)', 'Notes']
-    const rows = bookings.map(item => [customerDisplayName(item.customerName), item.phone, item.year, item.make, item.model, item.service, item.source, item.status, item.date, item.time, item.address, item.agreedPrice ?? '', item.notes])
+    const headers = ['Customer', 'Phone', 'Vehicle year', 'Make', 'Model', 'Service', 'Source', 'Item tool needed', 'Status', 'Date', 'Time', 'Address', 'Agreed price (CAD)', 'Notes']
+    const rows = bookings.map(item => [customerDisplayName(item.customerName), item.phone, item.year, item.make, item.model, item.service, item.source, item.itemToolNeeded ? item.itemToolVendor ?? 'Yes' : 'No', item.status, item.date, item.time, item.address, item.agreedPrice ?? '', item.notes])
     const csv = [headers, ...rows].map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\r\n')
     downloadFile(`autokey-express-bookings-${today}.csv`, csv, 'text/csv;charset=utf-8')
     setToast('Bookings exported')
@@ -420,7 +430,6 @@ function Dashboard({ bookings, today, todays, upcoming, completed, revenue, onAd
     { label: 'Cancelled', value: bookings.filter(item => item.status === 'Cancelled').length, sub: 'All time', icon: X, tone: 'orange' }
   ]
   return <div>
-    <div className="page-heading dashboard-heading"><div><p className="eyebrow">{formatDate(today, { weekday: 'long', month: 'long', day: 'numeric' })}</p><h1>Good day <span className="wave">✦</span></h1><p className="muted">Here’s what’s happening with your business.</p></div><button className="button primary desktop-only" onClick={onAdd}><Plus size={18} /> Add booking</button></div>
     <div className="stat-grid">{statCards.map(({ label, value, sub, icon: Icon, tone }) => <div className="stat-card" key={label}><div className={`stat-icon ${tone}`}><Icon size={18} /></div><div className="stat-label">{label}</div><div className="stat-value">{value}</div><div className="stat-sub">{sub}</div></div>)}</div>
     <div className="revenue-card"><div className="revenue-top"><div><p className="eyebrow light">COMPLETED JOB REVENUE</p><h2>{money(monthlyRevenue)}</h2><p className="revenue-caption">This month</p></div><div className="revenue-icon"><BarChart3 size={21} /></div></div><div className="revenue-periods"><div><span>Today</span><strong>{money(dailyRevenue)}</strong></div><div><span>This week</span><strong>{money(weeklyRevenue)}</strong></div><div><span>This month</span><strong>{money(monthlyRevenue)}</strong></div></div></div>
     <div className="section-heading"><div><h2>Today’s schedule</h2><p className="muted">{todays.length ? `${todays.length} appointment${todays.length === 1 ? '' : 's'} scheduled` : 'No appointments scheduled'}</p></div><button className="text-button" onClick={() => onPage('Calendar')}>Open calendar <ArrowRight size={15} /></button></div>
@@ -442,7 +451,10 @@ function BookingModal({ form, editing, customers, error, onChange, onChooseCusto
 }) {
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false)
   const [selectedPricePreset, setSelectedPricePreset] = useState('')
+  const [step, setStep] = useState(0)
   const customerPickerRef = useRef<HTMLDivElement>(null)
+  const modalContentRef = useRef<HTMLDivElement>(null)
+  const steps = ['Customer & Vehicle', 'Pricing', 'Appointment']
   const setText = (key: keyof BookingForm) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => onChange(key, event.target.value as never)
   const years = Array.from({ length: new Date().getFullYear() + 2 - 2000 }, (_, index) => String(new Date().getFullYear() + 1 - index))
   const firstSlotMinutes = 9 * 60
@@ -483,10 +495,27 @@ function BookingModal({ form, editing, customers, error, onChange, onChooseCusto
     document.addEventListener('pointerdown', closeOnOutsideClick)
     return () => document.removeEventListener('pointerdown', closeOnOutsideClick)
   }, [customerPickerOpen])
-  return <Modal title={editing ? 'Edit booking' : 'Add a booking'} onClose={onClose} wide>
+  useEffect(() => {
+    modalContentRef.current?.parentElement?.scrollTo(0, 0)
+  }, [step])
+  function handleStepSubmit(event: FormEvent<HTMLFormElement>) {
+    if (step < steps.length - 1) {
+      event.preventDefault()
+      setStep(current => current + 1)
+      return
+    }
+    onSubmit(event)
+  }
+  return <Modal title={editing ? 'Edit booking' : 'Add a booking'} onClose={onClose} wide contentRef={modalContentRef}>
     {error && <div className="alert form-alert" role="alert">{error}</div>}
-    <form className="booking-form" onSubmit={onSubmit}>
-      <div className="form-section-title"><span>01</span><div><strong>Customer</strong><small>Who are we helping?</small></div></div>
+    <form className="booking-form" onSubmit={handleStepSubmit}>
+      <ol className="booking-stepper" aria-label="Booking steps">
+        {steps.map((label, index) => <li key={label} className={index === step ? 'active' : index < step ? 'completed' : ''} aria-current={index === step ? 'step' : undefined}>
+          <span className="booking-step-number">{index < step ? <Check size={12} /> : index + 1}</span><span className="booking-step-label">{label}</span>
+        </li>)}
+      </ol>
+      {step === 0 && <>
+      <div className="form-section-title"><span>01</span><div><strong>Customer & Vehicle</strong><small>Customer, vehicle, and service details</small></div></div>
       {customers.length > 0 && <div className="field">
         <span id="customer-profile-label">Choose customer profile</span>
         <div className="customer-picker" ref={customerPickerRef}>
@@ -535,12 +564,13 @@ function BookingModal({ form, editing, customers, error, onChange, onChooseCusto
         </div>
       </div>}
       <div className="form-grid two"><Field label="Customer name"><input value={form.customerName} onChange={setText('customerName')} autoFocus={!editing} placeholder="Optional" /></Field><Field label="Phone number"><input type="tel" value={form.phone} onChange={setText('phone')} placeholder="Optional" /></Field></div>
-      <div className="form-section-title"><span>02</span><div><strong>Vehicle & service</strong><small>Tell us about the vehicle</small></div></div>
-      <div className="form-grid vehicle-grid"><Field label="Year"><select value={form.year} onChange={setText('year')}><option value="">Select year (optional)</option>{years.map(year => <option key={year} value={year}>{year}</option>)}</select></Field><Field label="Make" required><select value={form.make} onChange={event => { onChange('make', event.target.value); onChange('makeOther', ''); onChange('model', ''); onChange('modelOther', '') }} required><option value="">Select make</option>{makeOptions.map(make => <option key={make} value={make}>{make}</option>)}<option value="Other">Other / not listed</option></select></Field><Field label="Model">{form.make === 'Other' || (!VEHICLE_MAKES.includes(form.make as typeof VEHICLE_MAKES[number]) && Boolean(form.make)) ? <input value={form.modelOther} onChange={setText('modelOther')} placeholder="Enter model (optional)" /> : <select value={form.model} onChange={event => { onChange('model', event.target.value); onChange('modelOther', '') }} disabled={!form.make}><option value="">Select model (optional)</option>{modelOptions.map(model => <option key={model} value={model}>{model}</option>)}<option value="Other">Other / not listed</option></select>}</Field></div>
+      <div className="form-grid vehicle-grid"><Field label="Year"><select value={form.year} onChange={setText('year')}><option value="">Year</option>{years.map(year => <option key={year} value={year}>{year}</option>)}</select></Field><Field label="Make" required><select value={form.make} onChange={event => { onChange('make', event.target.value); onChange('makeOther', ''); onChange('model', ''); onChange('modelOther', '') }} required><option value="">Make</option>{makeOptions.map(make => <option key={make} value={make}>{make}</option>)}<option value="Other">Other / not listed</option></select></Field><Field label="Model">{form.make === 'Other' || (!VEHICLE_MAKES.includes(form.make as typeof VEHICLE_MAKES[number]) && Boolean(form.make)) ? <input value={form.modelOther} onChange={setText('modelOther')} placeholder="Enter model (optional)" /> : <select value={form.model} onChange={event => { onChange('model', event.target.value); onChange('modelOther', '') }} disabled={!form.make}><option value="">Model</option>{modelOptions.map(model => <option key={model} value={model}>{model}</option>)}<option value="Other">Other / not listed</option></select>}</Field></div>
       {form.make === 'Other' && <Field label="Enter make" required><input value={form.makeOther} onChange={setText('makeOther')} required placeholder="Type vehicle make" /></Field>}
       {form.model === 'Other' && form.make !== 'Other' && <Field label="Enter model"><input value={form.modelOther} onChange={setText('modelOther')} placeholder="Type vehicle model (optional)" /></Field>}
       <div className="form-grid two"><Field label="Service type" required><select value={form.service} onChange={setText('service')}>{SERVICES.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Customer source" required><select value={form.source} onChange={setText('source')}>{SOURCES.map(item => <option key={item}>{item}</option>)}</select></Field></div>
-      <div className="form-section-title"><span>03</span><div><strong>Pricing</strong><small>Choose a range or single price, then adjust the amount if needed</small></div></div>
+      </>}
+      {step === 1 && <>
+      <div className="form-section-title"><span>02</span><div><strong>Pricing</strong><small>Choose a range or single price, then adjust the amount if needed</small></div></div>
       <div className="price-presets" aria-label="Quick price ranges">{PRICE_PRESETS.map(preset => <button
         key={preset.label}
         type="button"
@@ -554,18 +584,27 @@ function BookingModal({ form, editing, customers, error, onChange, onChooseCusto
         onChange={event => { setSelectedPricePreset(''); onChange('customPrice', event.target.value) }}
       ><option value="">Choose a price (optional)</option>{SINGLE_PRICE_OPTIONS.map(price => <option key={price} value={price}>${price}</option>)}</select></Field>
       <Field label="Custom price"><div className="money-input custom-price-input"><b>$</b><input type="number" min="0" step="0.01" value={form.customPrice} onChange={event => { setSelectedPricePreset(''); onChange('customPrice', event.target.value) }} placeholder="Optional" aria-label="Custom price" /></div></Field>
-      <div className="form-section-title"><span>04</span><div><strong>Appointment</strong><small>When and where?</small></div></div>
+      <label className="item-tool-checkbox"><input type="checkbox" checked={form.itemToolNeeded} onChange={event => { onChange('itemToolNeeded', event.target.checked); if (!event.target.checked) onChange('itemToolVendor', '') }} /><span>Item tool needed</span></label>
+      {form.itemToolNeeded && <Field label="Item tool supplier" required><select value={form.itemToolVendor} onChange={setText('itemToolVendor')} required><option value="">Supplier</option><option value="KeyDirect">KeyDirect</option><option value="Maple Leaf">Maple Leaf</option></select></Field>}
+      </>}
+      {step === 2 && <>
+      <div className="form-section-title"><span>03</span><div><strong>Appointment</strong><small>When and where?</small></div></div>
       <div className="address-field"><Field label="Service address"><input value={form.address} onChange={setText('address')} placeholder="Optional address" /></Field><div className="address-quick-options" aria-label="Address shortcuts">{ADDRESS_PRESETS.map(preset => <button key={preset.label} type="button" className={form.address === preset.address ? 'selected' : ''} aria-pressed={form.address === preset.address} onClick={() => onChange('address', preset.address)}>{preset.label}</button>)}</div></div>
-      <div className="form-grid two"><div><Field label="Appointment date" required><input type="date" value={form.date} onChange={setText('date')} required /></Field><div className="date-quick-options"><button type="button" className={form.date === todayDate ? 'selected' : ''} aria-pressed={form.date === todayDate} onClick={() => onChange('date', todayDate)}>Today</button><button type="button" className={form.date === tomorrowKey ? 'selected' : ''} aria-pressed={form.date === tomorrowKey} onClick={() => onChange('date', tomorrowKey)}>Tomorrow</button></div></div><Field label="Appointment time" required><div className="time-field-controls"><select aria-label="Appointment time" value={form.time} onChange={setText('time')} required><option value="">Select time</option>{availableTimes.map(slot => <option key={slot.value} value={slot.value}>{slot.label}</option>)}</select><select aria-label="Time preference (optional)" value={form.timeQualifier} onChange={setText('timeQualifier')}><option value="">No preference</option><option value="Before">Before</option><option value="After">After</option></select></div></Field></div>
-      <div className="form-grid two"><Field label="Status"><select value={form.status} onChange={setText('status')}>{STATUSES.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Additional notes"><input value={form.notes} onChange={setText('notes')} placeholder="Optional details" /></Field></div>
+      <div className="form-grid two"><div><Field label="Appointment date" required><input type="date" value={form.date} onChange={setText('date')} required /></Field><div className="date-quick-options"><button type="button" className={form.date === todayDate ? 'selected' : ''} aria-pressed={form.date === todayDate} onClick={() => onChange('date', todayDate)}>Today</button><button type="button" className={form.date === tomorrowKey ? 'selected' : ''} aria-pressed={form.date === tomorrowKey} onClick={() => onChange('date', tomorrowKey)}>Tomorrow</button></div></div><Field label="Appointment time" required><div className="time-field-controls"><select aria-label="Appointment time" value={form.time} onChange={setText('time')} required><option value="">Time</option>{availableTimes.map(slot => <option key={slot.value} value={slot.value}>{slot.label}</option>)}</select><select aria-label="Time preference (optional)" value={form.timeQualifier} onChange={setText('timeQualifier')}><option value="">No preference</option><option value="Before">Before</option><option value="After">After</option></select></div></Field></div>
+      <Field label="Additional notes"><textarea className="notes-input" rows={4} value={form.notes} onChange={setText('notes')} placeholder="Optional details" /></Field>
       {editing?.history.length ? <div className="history-note"><Clock3 size={15} /> Previous appointments: {editing.history.map(item => `${formatDate(item.date)} at ${appointmentTime(item.time, item.timeQualifier)}`).join(' · ')}</div> : null}
-      <div className="form-actions"><button type="button" className="button secondary" onClick={onClose}>Cancel</button><button className="button primary"><Check size={17} /> {editing ? 'Save changes' : 'Create booking'}</button></div>
+      </>}
+      <div className="form-actions">
+        <button type="button" className="button secondary" onClick={onClose}>Cancel</button>
+        {step > 0 && <button type="button" className="button secondary" onClick={() => setStep(current => current - 1)}><ChevronLeft size={16} /> Back</button>}
+        <button type="submit" className="button primary">{step < steps.length - 1 ? <>Next <ArrowRight size={16} /></> : <><Check size={17} /> {editing ? 'Save changes' : 'Create booking'}</>}</button>
+      </div>
     </form>
   </Modal>
 }
 
-function Modal({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
-  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}><section className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}><div className="modal-header"><h2>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close"><X size={20} /></button></div><div className="modal-content">{children}</div></section></div>
+function Modal({ title, children, onClose, wide = false, contentRef }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean; contentRef?: Ref<HTMLDivElement> }) {
+  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}><section className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}><div className="modal-header"><h2>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close"><X size={20} /></button></div><div className="modal-content" ref={contentRef}>{children}</div></section></div>
 }
 
 function BookingRow({ booking, onClick }: { booking: Booking; onClick: () => void }) {
@@ -585,13 +624,29 @@ function BookingsPage({ bookings, search, setSearch, statusFilter, setStatusFilt
   sourceFilter: string; setSourceFilter: (value: string) => void; serviceFilter: string; setServiceFilter: (value: string) => void; dateFilter: string; setDateFilter: (value: string) => void
   onAdd: () => void; onEdit: (booking: Booking) => void; onStatus: (booking: Booking, status: BookingStatus) => void; onDelete: (booking: Booking) => void
 }) {
-  const active = Boolean(search || statusFilter || sourceFilter || serviceFilter || dateFilter)
+  const today = dateKey(new Date())
+  const tomorrowDate = new Date()
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1)
+  const tomorrow = dateKey(tomorrowDate)
+  const quickDate = dateFilter === today || dateFilter === tomorrow
+  const advancedFilterCount = [statusFilter, sourceFilter, serviceFilter, dateFilter && !quickDate ? dateFilter : ''].filter(Boolean).length
+  const active = Boolean(search || advancedFilterCount || dateFilter)
   return <div><div className="page-heading"><div><p className="eyebrow">KEEP EVERY JOB IN ORDER</p><h1>Bookings</h1><p className="muted">Search, filter and manage your appointments.</p></div><button className="button primary desktop-only" onClick={onAdd}><Plus size={17} /> Add booking</button></div>
-    <div className="toolbar"><div className="searchbox"><Search size={18} /><input placeholder="Search name, phone or vehicle…" value={search} onChange={event => setSearch(event.target.value)} /></div><div className="filter-icon"><Filter size={16} />Filters</div>
-      <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label="Filter by status"><option value="">All statuses</option>{STATUSES.map(item => <option key={item}>{item}</option>)}</select>
-      <select value={sourceFilter} onChange={event => setSourceFilter(event.target.value)} aria-label="Filter by source"><option value="">All sources</option>{SOURCES.map(item => <option key={item}>{item}</option>)}</select>
-      <select value={serviceFilter} onChange={event => setServiceFilter(event.target.value)} aria-label="Filter by service"><option value="">All services</option>{SERVICES.map(item => <option key={item}>{item}</option>)}</select>
-      <input type="date" value={dateFilter} onChange={event => setDateFilter(event.target.value)} aria-label="Filter by date" />
+    <div className="toolbar">
+      <div className="searchbox"><Search size={18} /><input placeholder="Search name, phone or vehicle…" value={search} onChange={event => setSearch(event.target.value)} /></div>
+      <div className="booking-date-shortcuts" role="group" aria-label="Quick date filters">
+        <button type="button" className={dateFilter === today ? 'selected' : ''} aria-pressed={dateFilter === today} onClick={() => setDateFilter(dateFilter === today ? '' : today)}>Today</button>
+        <button type="button" className={dateFilter === tomorrow ? 'selected' : ''} aria-pressed={dateFilter === tomorrow} onClick={() => setDateFilter(dateFilter === tomorrow ? '' : tomorrow)}>Tomorrow</button>
+      </div>
+      <details className="booking-filters">
+        <summary><Filter size={15} />Filters{advancedFilterCount > 0 && <span>{advancedFilterCount}</span>}</summary>
+        <div className="booking-filter-controls">
+          <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label="Filter by status"><option value="">All statuses</option>{STATUSES.map(item => <option key={item}>{item}</option>)}</select>
+          <select value={sourceFilter} onChange={event => setSourceFilter(event.target.value)} aria-label="Filter by source"><option value="">All sources</option>{SOURCES.map(item => <option key={item}>{item}</option>)}</select>
+          <select value={serviceFilter} onChange={event => setServiceFilter(event.target.value)} aria-label="Filter by service"><option value="">All services</option>{SERVICES.map(item => <option key={item}>{item}</option>)}</select>
+          <input type="date" value={dateFilter} onChange={event => setDateFilter(event.target.value)} aria-label="Filter by date" />
+        </div>
+      </details>
       {active && <button className="clear-filters" onClick={() => { setSearch(''); setStatusFilter(''); setSourceFilter(''); setServiceFilter(''); setDateFilter('') }}>Clear</button>}
     </div>
     <div className="list-meta">{bookings.length} {bookings.length === 1 ? 'booking' : 'bookings'}{active ? ' found' : ''}</div>
@@ -664,7 +719,20 @@ function ReportsPage({ bookings, revenue }: { bookings: Booking[]; revenue: (ite
 }
 
 function SettingsPage({ lastBackup, onExport, onCsv, onImport }: { lastBackup: string; onExport: () => void; onCsv: () => void; onImport: (file?: File) => void }) {
-  return <div><div className="page-heading"><div><p className="eyebrow">YOUR DATA, YOUR DEVICE</p><h1>Settings</h1><p className="muted">Manage your local data and application preferences.</p></div></div><div className="settings-layout"><section className="panel settings-panel"><div className="settings-heading"><div className="settings-icon"><ArrowDownToLine size={19} /></div><div><h2>Backup & restore</h2><p>Keep a safe copy of your customers and bookings.</p></div></div><div className="backup-meta"><span>Last backup</span><strong>{lastBackup ? new Date(lastBackup).toLocaleString('en-CA') : 'No backup created yet'}</strong></div><div className="settings-actions"><button className="button primary" onClick={onExport}><Download size={17} /> Export JSON backup</button><label className="button secondary file-button"><Upload size={17} /> Restore from backup<input type="file" accept="application/json,.json" onChange={event => { void onImport(event.target.files?.[0]); event.target.value = '' }} /></label></div><div className="settings-divider" /><div className="settings-heading compact"><div className="settings-icon muted-icon"><FileText size={18} /></div><div><h3>Bookings spreadsheet</h3><p>Export your bookings in a format you can open in spreadsheet apps.</p></div></div><button className="button secondary" onClick={onCsv}><Download size={16} /> Export bookings to CSV</button></section>
-      <section className="panel settings-panel offline-card"><div className="settings-heading"><div className="settings-icon"><Check size={19} /></div><div><h2>Works offline</h2><p>Application files and your data are saved on this device.</p></div></div><ul><li><Check size={15} /> Bookings stored in on-device IndexedDB</li><li><Check size={15} /> No account, server or internet required</li><li><Check size={15} /> Automatic offline app caching</li></ul></section>
-    </div><div className="install-note"><strong>First-time iPhone setup</strong><p>Load the app once while connected to the internet, then in Safari tap <b>Share → Add to Home Screen</b>. Open AutoKey Express from your Home Screen to use it offline. Export backups regularly; clearing Safari website data can erase local app data.</p></div></div>
+  return <div>
+    <div className="page-heading"><div><p className="eyebrow">YOUR DATA, YOUR DEVICE</p><h1>Settings</h1><p className="muted">Manage your local data and application preferences.</p></div></div>
+    <div className="settings-layout">
+      <section className="panel settings-panel">
+        <div className="settings-heading"><div className="settings-icon"><ArrowDownToLine size={19} /></div><div><h2>Backup & restore</h2><p>Keep a safe copy of your customers and bookings.</p></div></div>
+        <div className="backup-meta"><span>Last backup</span><strong>{lastBackup ? new Date(lastBackup).toLocaleString('en-CA') : 'No backup created yet'}</strong></div>
+        <div className="settings-actions">
+          <button className="button primary" onClick={onExport}><Download size={17} /> Export JSON backup</button>
+          <label className="button secondary file-button"><Upload size={17} /> Restore from backup<input type="file" accept="application/json,.json" onChange={event => { void onImport(event.target.files?.[0]); event.target.value = '' }} /></label>
+        </div>
+        <div className="settings-divider" />
+        <div className="settings-heading compact"><div className="settings-icon muted-icon"><FileText size={18} /></div><div><h3>Bookings spreadsheet</h3><p>Export your bookings in a format you can open in spreadsheet apps.</p></div></div>
+        <button className="button secondary" onClick={onCsv}><Download size={16} /> Export bookings to CSV</button>
+      </section>
+    </div>
+  </div>
 }

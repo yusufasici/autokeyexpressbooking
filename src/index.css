@@ -116,12 +116,20 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .alert { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 18px; padding: 11px 13px; border: 1px solid #f1d2d1; border-radius: 8px; color: #8c4749; background: #fff6f5; font-size: 12px; }
 .alert button { display: grid; place-items: center; border: 0; color: inherit; background: transparent; }
 .loading { padding: 70px 20px; color: #78838f; text-align: center; font-size: 13px; }
-.toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.toolbar { position: relative; display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
 .searchbox { min-width: 220px; flex: 1; height: 39px; display: flex; align-items: center; gap: 8px; padding: 0 11px; border: 1px solid #e3e7ea; border-radius: 8px; background: #fff; color: #98a2aa; }
 .searchbox input { width: 100%; min-width: 0; border: 0; outline: 0; color: #35434d; background: transparent; font-size: 11px; }
 .searchbox input:focus-visible { outline: 0; }
-.toolbar select, .toolbar > input { height: 39px; max-width: 165px; padding: 0 9px; border: 1px solid #e3e7ea; border-radius: 8px; color: #5b6872; background: #fff; font-size: 10px; }
-.filter-icon { display: none; align-items: center; gap: 5px; color: #72808a; font-size: 10px; }
+.booking-date-shortcuts { display: flex; gap: 6px; }
+.booking-date-shortcuts button, .booking-filters > summary { min-height: 39px; padding: 0 11px; border: 1px solid #e3e7ea; border-radius: 8px; color: #5b6872; background: #fff; font-size: 10px; }
+.booking-date-shortcuts button { font-weight: 600; }
+.booking-date-shortcuts button:hover, .booking-date-shortcuts button.selected { border-color: #a7cfc0; color: #237b63; background: #f0f8f4; }
+.booking-filters { position: relative; }
+.booking-filters > summary { display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; list-style: none; white-space: nowrap; }
+.booking-filters > summary::-webkit-details-marker { display: none; }
+.booking-filters > summary span { display: grid; width: 16px; height: 16px; place-items: center; border-radius: 50%; color: #fff; background: #22896d; font-size: 9px; }
+.booking-filter-controls { position: absolute; top: calc(100% + 6px); right: 0; z-index: 8; display: grid; width: min(320px, calc(100vw - 32px)); grid-template-columns: 1fr 1fr; gap: 8px; padding: 11px; border: 1px solid #e3e7ea; border-radius: 9px; background: #fff; box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }
+.booking-filter-controls select, .booking-filter-controls > input { width: 100%; min-width: 0; height: 39px; max-width: none; padding: 0 9px; border: 1px solid #e3e7ea; border-radius: 8px; color: #5b6872; background: #fff; font-size: 10px; }
 .clear-filters { border: 0; color: #23896e; background: transparent; font-size: 10px; }
 .list-meta { margin: 15px 1px 9px; color: #8d98a0; font-size: 10px; }
 .booking-list { overflow: visible; }
@@ -228,8 +236,8 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .status-report-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .status-report-grid > div { display: flex; align-items: center; justify-content: space-between; gap: 7px; padding: 10px; border-radius: 7px; background: #f8f9fa; }
 .status-report-grid strong { color: #34454f; font-size: 16px; }
-.settings-layout { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; }
-.settings-panel { padding: 19px; }
+.settings-layout { display: grid; grid-template-columns: minmax(0, 1fr); }
+.settings-panel { width: 100%; max-width: 720px; padding: 19px; }
 .settings-heading { display: flex; align-items: flex-start; gap: 12px; }
 .settings-icon { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border-radius: 9px; color: #318a70; background: #eaf5f0; }
 .settings-icon.muted-icon { color: #6885aa; background: #edf3fa; }
@@ -245,12 +253,6 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .settings-heading.compact { margin-bottom: 11px; }
 .settings-heading.compact h3 { font-size: 11px; }
 .settings-panel > .button.secondary { margin-left: 46px; }
-.offline-card ul { display: flex; flex-direction: column; gap: 11px; margin: 20px 0 0; padding: 17px 0 0; border-top: 1px solid #edf0f2; list-style: none; }
-.offline-card li { display: flex; align-items: center; gap: 8px; color: #77858c; font-size: 10px; }
-.offline-card li svg { color: #3c9878; }
-.install-note { margin-top: 15px; padding: 14px 16px; border: 1px solid #e7ebed; border-radius: 9px; background: #fff; }
-.install-note strong { color: #495a63; font-size: 11px; }
-.install-note p { margin: 5px 0 0; color: #849099; font-size: 10px; line-height: 1.7; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: center; align-items: center; padding: 20px; background: rgba(24,38,47,.42); }
 .modal { width: min(100%, 470px); max-height: min(88vh, 850px); max-height: min(88dvh, 850px); overflow: auto; border-radius: 13px; background: #fff; box-shadow: 0 22px 70px rgba(20,35,44,.22); }
 .modal-wide { width: min(100%, 680px); }
@@ -258,6 +260,12 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .modal-header h2 { margin: 0; color: #253944; font-size: 15px; }
 .modal-content { padding: 18px 20px 20px; }
 .booking-form, .form-stack { display: flex; flex-direction: column; gap: 14px; }
+.booking-stepper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 2px; padding: 0; list-style: none; }
+.booking-stepper li { min-width: 0; display: flex; align-items: center; gap: 7px; color: #89959c; font-size: 9px; font-weight: 600; line-height: 1.25; }
+.booking-step-number { width: 23px; height: 23px; flex: 0 0 23px; display: grid; place-items: center; border: 1px solid #e1e7e9; border-radius: 50%; color: #7e8b92; background: #f7f9fa; }
+.booking-step-label { min-width: 0; }
+.booking-stepper li.active { color: #237b63; }
+.booking-stepper li.active .booking-step-number, .booking-stepper li.completed .booking-step-number { border-color: #a7cfc0; color: #237b63; background: #f0f8f4; }
 .form-section-title { display: flex; align-items: center; gap: 10px; margin-top: 5px; padding-bottom: 9px; border-bottom: 1px solid #eff1f2; }
 .form-section-title > span { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 7px; color: #43856e; background: #edf6f2; font-size: 9px; font-weight: 700; }
 .form-section-title > div { display: flex; flex-direction: column; gap: 2px; }
@@ -268,8 +276,11 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .form-grid.vehicle-grid { grid-template-columns: .7fr 1fr 1fr; }
 .field { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: #53616a; font-size: 10px; font-weight: 600; }
 .field input, .field select, .field textarea { width: 100%; min-width: 0; height: 39px; padding: 0 10px; border: 1px solid #e2e7e9; border-radius: 7px; outline: 0; color: #35464f; background: #fff; font-size: 11px; font-weight: 400; }
+.field textarea.notes-input { height: 100px; min-height: 100px; padding: 10px; resize: vertical; line-height: 1.5; }
 .field input::placeholder { color: #b2bbc0; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: #7ebaa4; box-shadow: 0 0 0 3px rgba(68,158,125,.1); }
+.item-tool-checkbox { display: flex; align-items: center; gap: 9px; color: #53616a; font-size: 11px; font-weight: 600; cursor: pointer; }
+.item-tool-checkbox input { width: 18px; height: 18px; margin: 0; accent-color: #22896d; }
 .field small { color: #8b969c; font-size: 9px; font-weight: 400; }
 .customer-picker { position: relative; }
 .customer-picker-trigger { width: 100%; height: 39px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px; border: 1px solid #e2e7e9; border-radius: 7px; color: #35464f; background: #fff; text-align: left; font-size: 11px; font-weight: 400; }
@@ -319,8 +330,8 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   .sidebar, .breadcrumb, .desktop-footer { display: none; }
   .main-area { min-height: 100dvh; margin-left: 0; padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   .topbar { position: sticky; top: 0; z-index: 5; height: calc(80px + env(safe-area-inset-top)); flex-basis: calc(80px + env(safe-area-inset-top)); justify-content: space-between; padding: env(safe-area-inset-top) 18px 0; border-bottom: 1px solid #e9edef; background: rgba(255,255,255,.95); backdrop-filter: blur(14px); }
-  .header-add { gap: 5px; padding: 8px 10px; font-size: 10px; }
-  .header-add svg { width: 15px; }
+  .header-add { min-height: 44px; gap: 7px; padding: 0 15px; font-size: 12px; }
+  .header-add svg { width: 17px; }
   .mobile-brand { display: block; }
   .brand { padding: 0; }
   .brand-logo { width: 170px; max-width: 170px; height: 78px; }
@@ -353,11 +364,14 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   .booking-main span { font-size: 9px; }
   .booking-row .status { display: none; }
   .row-chevron { width: 15px; }
-  .toolbar { gap: 7px; }
-  .searchbox { min-width: 100%; height: 42px; }
+  .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 7px; }
+  .searchbox { min-width: 0; height: 42px; grid-column: 1 / -1; }
   .customer-add-button { height: 36px; }
-  .filter-icon { display: flex; width: calc(50% - 4px); }
-  .toolbar select, .toolbar > input { flex: 1 1 calc(50% - 5px); max-width: none; height: 37px; font-size: 9px; }
+  .booking-date-shortcuts { grid-column: 1; }
+  .booking-date-shortcuts button, .booking-filters > summary { min-height: 37px; padding: 0 9px; font-size: 9px; }
+  .booking-filters { grid-column: 2; }
+  .booking-filter-controls { width: min(320px, calc(100vw - 24px)); }
+  .booking-filter-controls select, .booking-filter-controls > input { height: 37px; font-size: 9px; }
   .clear-filters { height: 32px; }
   .list-meta { margin-top: 12px; }
   .booking-list-row { min-height: 76px; gap: 6px; padding: 10px 9px; }
@@ -401,7 +415,6 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   .status-report-grid strong { font-size: 13px; }
   .settings-layout { grid-template-columns: 1fr; gap: 10px; }
   .settings-panel { padding: 15px; }
-  .install-note { padding: 12px; }
   .modal-backdrop { align-items: flex-end; padding: 0; }
   .modal, .modal-wide { width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 15px 15px 0 0; padding-bottom: env(safe-area-inset-bottom); }
   .modal-header { padding: 13px 16px; }
@@ -421,6 +434,9 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 }
 @media (max-width: 370px) {
   .content { padding-right: 12px; padding-left: 12px; }
+  .topbar { padding-right: 12px; padding-left: 12px; }
+  .brand-logo { width: 150px; max-width: 150px; }
+  .header-add { gap: 5px; padding: 0 10px; font-size: 11px; }
   .bottom-nav button { font-size: 7px; }
   .bottom-nav button svg { width: 18px; }
   .revenue-periods span { font-size: 8px; }
@@ -430,13 +446,14 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 
 body, .app-shell { color: var(--ink); background: var(--page); }
 .sidebar, .topbar, .bottom-nav, .stat-card, .panel, .calendar-agenda, .customer-card,
-.report-total, .install-note, .modal, .action-menu, .customer-picker-menu, .toast {
+.report-total, .modal, .action-menu, .customer-picker-menu, .toast {
   color: var(--ink);
   background: var(--surface);
 }
 .sidebar, .topbar, .bottom-nav, .panel, .stat-card, .customer-card, .report-total,
-.install-note, .modal-header, .calendar-agenda, .profile-metrics div, .action-menu,
-.customer-picker-menu, .searchbox, .toolbar select, .toolbar > input, .today-button,
+.modal-header, .calendar-agenda, .profile-metrics div, .action-menu,
+.customer-picker-menu, .searchbox, .booking-date-shortcuts button, .booking-filters > summary, .booking-filter-controls,
+.booking-filter-controls select, .booking-filter-controls > input, .today-button,
 .segmented, .customer-picker-trigger, .field input, .field select, .field textarea,
 .price-presets button, .money-input, .date-quick-options button, .address-quick-options button {
   border-color: var(--line);
@@ -449,11 +466,11 @@ body, .app-shell { color: var(--ink); background: var(--page); }
 .nav-item:hover, .icon-button:hover { color: var(--ink); background: var(--surface-hover); }
 .nav-item.active { color: #69d6b3; background: #1b382f; }
 .sidebar-note, .desktop-footer, .breadcrumb, .eyebrow, .stat-label, .stat-sub,
-.booking-time span, .booking-main span, .booking-main i, .list-meta, .filter-icon,
+.booking-time span, .booking-main span, .booking-main i, .list-meta,
 .weekday-row span, .agenda-date strong, .agenda-time, .agenda-event small,
 .customer-count, .customer-card > span, .customer-stats, .profile-metrics span,
 .profile-section h4, .profile-booking small, .report-total span, .source-row span,
-.settings-heading p, .backup-meta span, .offline-card li, .install-note p,
+.settings-heading p, .backup-meta span,
 .form-section-title small, .field small, .customer-picker-option small,
 .customer-picker-empty, .month-cell.outside .day-number {
   color: var(--subtle);
@@ -465,18 +482,20 @@ body, .app-shell { color: var(--ink); background: var(--page); }
 .profile-metrics strong, .vehicle-line, .profile-booking b, .report-total strong,
 .source-row strong, .source-row > b, .service-row > div:first-child,
 .service-row b, .status-report-grid strong, .settings-heading h2,
-.settings-heading h3, .backup-meta strong, .install-note strong,
+.settings-heading h3, .backup-meta strong,
 .modal-header h2, .form-section-title strong, .customer-picker-option {
   color: var(--ink);
 }
 .button.secondary, .today-button, .segmented, .customer-picker-trigger,
-.field input, .field select, .field textarea, .searchbox, .toolbar select,
-.toolbar > input, .price-presets button, .money-input,
+.field input, .field select, .field textarea, .searchbox, .booking-filters > summary,
+.booking-date-shortcuts button, .booking-filter-controls, .booking-filter-controls select, .booking-filter-controls > input,
+.price-presets button, .money-input,
 .date-quick-options button, .address-quick-options button {
   color: #d3dde3;
   background: var(--control);
 }
-.button.secondary:hover, .customer-picker-option:hover, .customer-picker-option.selected,
+.button.secondary:hover, .booking-date-shortcuts button:hover, .booking-date-shortcuts button.selected,
+.booking-filters[open] > summary, .customer-picker-option:hover, .customer-picker-option.selected,
 .price-presets button:hover, .price-presets button.selected,
 .date-quick-options button:hover, .date-quick-options button.selected,
 .address-quick-options button:hover, .address-quick-options button.selected {
@@ -503,7 +522,7 @@ body, .app-shell { color: var(--ink); background: var(--page); }
 .alert { color: #f0aaaa; border-color: #67383b; background: #301f22; }
 .searchbox input, .money-input input { color: #e1e9ed; }
 .searchbox input::placeholder, .field input::placeholder { color: #71818b; }
-.toolbar select, .toolbar > input { color: #d3dde3; }
+.booking-filter-controls select, .booking-filter-controls > input { color: #d3dde3; }
 .list-detail { color: #a6b3bb !important; }
 .icon-button { color: #a0adb6; }
 .action-menu { border-color: var(--line); background: var(--surface-raised); }
@@ -542,14 +561,17 @@ body, .app-shell { color: var(--ink); background: var(--page); }
 .status-report-grid > div, .backup-meta { background: var(--surface-raised); }
 .settings-icon { color: #75d1b1; background: #1d392f; }
 .settings-icon.muted-icon { color: #9bb9dc; background: #233448; }
-.settings-divider, .offline-card ul { border-color: var(--line); }
-.offline-card li { color: #a7b3ba; }
-.install-note { border-color: var(--line); }
+.settings-divider { border-color: var(--line); }
 .modal-backdrop { background: rgba(2, 8, 12, .72); }
 .modal-header { background: rgba(22, 34, 43, .97); }
 .form-section-title { border-color: var(--line); }
 .form-section-title > span { color: #7dd2b3; background: #1d392f; }
+.booking-stepper li { color: var(--subtle); }
+.booking-step-number { border-color: var(--line); color: var(--subtle); background: var(--control); }
+.booking-stepper li.active { color: #78d9b8; }
+.booking-stepper li.active .booking-step-number, .booking-stepper li.completed .booking-step-number { border-color: #3d806b; color: #78d9b8; background: #1b382f; }
 .field { color: #c1cdd3; }
+.item-tool-checkbox { color: #c1cdd3; }
 .field input:focus, .field select:focus, .field textarea:focus,
 .money-input:focus-within { border-color: #48a987; box-shadow: 0 0 0 3px rgba(68, 158, 125, .18); }
 .customer-picker-trigger svg { color: #a1afb7; }

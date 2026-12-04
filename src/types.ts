@@ -6,6 +6,7 @@ export type BookingStatus = typeof STATUSES[number]
 export type CustomerSource = typeof SOURCES[number]
 export type ServiceType = typeof SERVICES[number]
 export type TimeQualifier = 'Before' | 'After'
+export type ItemToolVendor = 'KeyDirect' | 'Maple Leaf'
 
 export interface AppointmentHistory {
   date: string
@@ -24,6 +25,8 @@ export interface Booking {
   model: string
   service: ServiceType
   source: CustomerSource
+  itemToolNeeded?: boolean
+  itemToolVendor?: ItemToolVendor
   priceOne: number | null
   priceTwo: number | null
   priceSelection?: 'one' | 'two' | 'custom'
