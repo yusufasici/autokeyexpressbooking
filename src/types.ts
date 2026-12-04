@@ -42,6 +42,19 @@ export interface Booking {
   updatedAt: string
 }
 
+export interface ToolPickupRecord {
+  id: string
+  bookingId: string
+  vendor: ItemToolVendor
+  customerName: string
+  year: string
+  make: string
+  model: string
+  appointmentDate: string
+  appointmentTime: string
+  createdAt: string
+}
+
 export interface Customer {
   id: string
   name: string

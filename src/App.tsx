@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type Ref } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type Ref, type TouchEvent } from 'react'
 import {
   ArrowDownToLine, ArrowRight, BarChart3, CalendarDays, Check,
   ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileText, Filter, LayoutDashboard,
-  MoreHorizontal, Plus, Search, Settings, Users, X, Upload
+  Package, Plus, Search, Settings, Trash2, Users, X, Upload
 } from 'lucide-react'
 import { deleteBooking, getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, saveBooking, saveCustomer, setLastBackupDate } from './db'
-import type { BackupData, Booking, BookingStatus, Customer, CustomerSource, ItemToolVendor, Page, ServiceType, TimeQualifier } from './types'
+import type { BackupData, Booking, BookingStatus, Customer, CustomerSource, ItemToolVendor, Page, ServiceType, TimeQualifier, ToolPickupRecord } from './types'
 import { SERVICES, SOURCES, STATUSES } from './types'
 import { VEHICLE_MAKES, VEHICLE_MODELS } from './vehicleCatalog'
 
@@ -121,6 +121,7 @@ function statusClass(status: BookingStatus): string {
 export default function App() {
   const [page, setPage] = useState<Page>('Dashboard')
   const [bookings, setBookings] = useState<Booking[]>([])
+  const [toolPickups, setToolPickups] = useState<ToolPickupRecord[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -143,6 +144,7 @@ export default function App() {
       const data = await getRecords()
       setCustomers(data.customers.sort((a, b) => a.name.localeCompare(b.name)))
       setBookings(data.bookings.sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)))
+      setToolPickups(data.toolPickups.sort((a, b) => `${a.appointmentDate} ${a.appointmentTime}`.localeCompare(`${b.appointmentDate} ${b.appointmentTime}`)))
       setError('')
     } catch (reason) {
       setError(errorText(reason))
@@ -373,7 +375,7 @@ export default function App() {
           {loading ? <div className="loading">Opening your local workspace…</div> : (
             <>
               {page === 'Dashboard' && <Dashboard bookings={bookings} today={today} todays={todays} upcoming={upcoming} completed={completed} revenue={revenue} onAdd={openNewBooking} onOpen={openEditBooking} onPage={setPage} />}
-              {page === 'Bookings' && <BookingsPage bookings={filteredBookings} search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} sourceFilter={sourceFilter} setSourceFilter={setSourceFilter} serviceFilter={serviceFilter} setServiceFilter={setServiceFilter} dateFilter={dateFilter} setDateFilter={setDateFilter} onAdd={openNewBooking} onEdit={openEditBooking} onStatus={changeStatus} onDelete={removeBooking} />}
+              {page === 'Bookings' && <BookingsPage bookings={filteredBookings} toolPickups={toolPickups} search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} sourceFilter={sourceFilter} setSourceFilter={setSourceFilter} serviceFilter={serviceFilter} setServiceFilter={setServiceFilter} dateFilter={dateFilter} setDateFilter={setDateFilter} onAdd={openNewBooking} onEdit={openEditBooking} onStatus={changeStatus} onDelete={removeBooking} />}
               {page === 'Calendar' && <CalendarPage bookings={bookings} mode={calendarMode} setMode={setCalendarMode} date={calendarDate} setDate={setCalendarDate} onOpen={openEditBooking} onAdd={openNewBooking} />}
               {page === 'Customers' && <CustomersPage customers={customers} bookings={bookings} onAdd={() => { setError(''); setModal('customer') }} onOpen={setSelectedCustomer} />}
               {page === 'Reports' && <ReportsPage bookings={bookings} revenue={revenue} />}
@@ -619,8 +621,8 @@ function EmptyState({ title, text, action }: { title: string; text: string; acti
   return <div className="empty-state"><div className="empty-icon"><CalendarDays size={20} /></div><strong>{title}</strong><p>{text}</p>{action}</div>
 }
 
-function BookingsPage({ bookings, search, setSearch, statusFilter, setStatusFilter, sourceFilter, setSourceFilter, serviceFilter, setServiceFilter, dateFilter, setDateFilter, onAdd, onEdit, onStatus, onDelete }: {
-  bookings: Booking[]; search: string; setSearch: (value: string) => void; statusFilter: string; setStatusFilter: (value: string) => void
+function BookingsPage({ bookings, toolPickups, search, setSearch, statusFilter, setStatusFilter, sourceFilter, setSourceFilter, serviceFilter, setServiceFilter, dateFilter, setDateFilter, onAdd, onEdit, onStatus, onDelete }: {
+  bookings: Booking[]; toolPickups: ToolPickupRecord[]; search: string; setSearch: (value: string) => void; statusFilter: string; setStatusFilter: (value: string) => void
   sourceFilter: string; setSourceFilter: (value: string) => void; serviceFilter: string; setServiceFilter: (value: string) => void; dateFilter: string; setDateFilter: (value: string) => void
   onAdd: () => void; onEdit: (booking: Booking) => void; onStatus: (booking: Booking, status: BookingStatus) => void; onDelete: (booking: Booking) => void
 }) {
@@ -650,13 +652,42 @@ function BookingsPage({ bookings, search, setSearch, statusFilter, setStatusFilt
       {active && <button className="clear-filters" onClick={() => { setSearch(''); setStatusFilter(''); setSourceFilter(''); setServiceFilter(''); setDateFilter('') }}>Clear</button>}
     </div>
     <div className="list-meta">{bookings.length} {bookings.length === 1 ? 'booking' : 'bookings'}{active ? ' found' : ''}</div>
-    <div className="panel booking-list">{bookings.length ? bookings.map(item => <BookingListItem key={item.id} booking={item} onEdit={() => onEdit(item)} onStatus={status => onStatus(item, status)} onDelete={() => onDelete(item)} />) : <EmptyState title="No bookings found" text={active ? 'Try adjusting your search or filters.' : 'Your appointments will show up here.'} action={!active ? <button className="button secondary" onClick={onAdd}><Plus size={16} /> Add booking</button> : undefined} />}</div>
+    <div className="panel booking-list">{bookings.length ? bookings.map(item => <BookingListItem key={item.id} booking={item} toolPickup={toolPickups.find(pickup => pickup.bookingId === item.id)} onEdit={() => onEdit(item)} onStatus={status => onStatus(item, status)} onDelete={() => onDelete(item)} />) : <EmptyState title="No bookings found" text={active ? 'Try adjusting your search or filters.' : 'Your appointments will show up here.'} action={!active ? <button className="button secondary" onClick={onAdd}><Plus size={16} /> Add booking</button> : undefined} />}</div>
   </div>
 }
 
-function BookingListItem({ booking, onEdit, onStatus, onDelete }: { booking: Booking; onEdit: () => void; onStatus: (status: BookingStatus) => void; onDelete: () => void }) {
-  const [menu, setMenu] = useState(false)
-  return <div className="booking-list-row"><button className="list-item-main" onClick={onEdit}><div className="booking-avatar">{customerInitials(booking.customerName)}</div><div className="booking-main"><strong>{customerDisplayName(booking.customerName)}</strong><span>{booking.phone && <>{booking.phone} <i>·</i> </>}{booking.year} {booking.make} {booking.model}</span><span className="list-detail">{formatDate(booking.date)} at {appointmentTime(booking.time, booking.timeQualifier)} <i>·</i> {booking.service}</span></div></button><div className="list-item-side"><StatusBadge status={booking.status} /><strong>{booking.agreedPrice === null ? '—' : money(booking.agreedPrice)}</strong></div><div className="menu-wrap"><button className="icon-button" onClick={() => setMenu(!menu)} aria-label="Booking actions"><MoreHorizontal size={19} /></button>{menu && <div className="action-menu">{STATUSES.map(status => <button key={status} onClick={() => { onStatus(status); setMenu(false) }}>{status === booking.status && <Check size={14} />}{status}</button>)}<button className="danger-text" onClick={() => { setMenu(false); onDelete() }}>Delete booking</button></div>}</div></div>
+function BookingListItem({ booking, toolPickup, onEdit, onStatus, onDelete }: { booking: Booking; toolPickup?: ToolPickupRecord; onEdit: () => void; onStatus: (status: BookingStatus) => void; onDelete: () => void }) {
+  const [actionsOpen, setActionsOpen] = useState(false)
+  const touchStartX = useRef<number | null>(null)
+  function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
+    touchStartX.current = event.changedTouches[0]?.clientX ?? null
+  }
+  function handleTouchEnd(event: TouchEvent<HTMLDivElement>) {
+    const startX = touchStartX.current
+    touchStartX.current = null
+    if (startX === null) return
+    const endX = event.changedTouches[0]?.clientX
+    if (endX !== undefined && Math.abs(endX - startX) > 40) setActionsOpen(open => !open)
+  }
+  return <div className={`booking-entry ${toolPickup ? 'has-tool-pickup' : ''}`}>
+    <div className={`booking-swipe-shell ${actionsOpen ? 'actions-open' : ''}`} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onKeyDown={event => { if (event.key === 'Escape') setActionsOpen(false) }}>
+      {actionsOpen && <div className="booking-swipe-actions" role="group" aria-label="Booking actions">
+        {STATUSES.map(status => <button type="button" key={status} className={`status-action ${statusClass(status)} ${status === booking.status ? 'current' : ''}`} aria-pressed={status === booking.status} onClick={() => { onStatus(status); setActionsOpen(false) }}>
+          {status === booking.status && <Check size={13} />}<span>{status}</span>
+        </button>)}
+        <button type="button" className="swipe-delete" aria-label="Delete booking" onClick={onDelete}><Trash2 size={15} /><span>Delete</span></button>
+      </div>}
+      <div className="booking-list-row">
+        <button className="list-item-main" onClick={onEdit}><div className="booking-avatar">{customerInitials(booking.customerName)}</div><div className="booking-main"><strong>{customerDisplayName(booking.customerName)}</strong><span>{booking.phone && <>{booking.phone} <i>·</i> </>}{booking.year} {booking.make} {booking.model}</span><span className="list-detail">{formatDate(booking.date)} at {appointmentTime(booking.time, booking.timeQualifier)} <i>·</i> {booking.service}</span></div></button>
+        <div className="list-item-side"><button type="button" className={`${statusClass(booking.status)} status-control`} aria-label={`Change status, currently ${booking.status}`} aria-expanded={actionsOpen} onClick={() => setActionsOpen(open => !open)}><span />{booking.status}<ChevronDown size={12} /></button><strong>{booking.agreedPrice === null ? '—' : money(booking.agreedPrice)}</strong></div>
+      </div>
+    </div>
+    {toolPickup && <div className="tool-pickup-record" role="note" aria-label={`Tool pickup needed from ${toolPickup.vendor}`}>
+      <Package size={16} aria-hidden="true" />
+      <span className="tool-pickup-copy"><strong>Tool pickup needed</strong><small>{toolPickup.year} {toolPickup.make} {toolPickup.model} · Before {formatDate(toolPickup.appointmentDate, { month: 'short', day: 'numeric' })} at {appointmentTime(toolPickup.appointmentTime)}</small></span>
+      <b>{toolPickup.vendor}</b>
+    </div>}
+  </div>
 }
 
 function CalendarPage({ bookings, mode, setMode, date, setDate, onOpen, onAdd }: { bookings: Booking[]; mode: 'Month' | 'Week' | 'Day'; setMode: (mode: 'Month' | 'Week' | 'Day') => void; date: Date; setDate: (date: Date) => void; onOpen: (booking: Booking) => void; onAdd: () => void }) {

@@ -1,12 +1,30 @@
-import type { BackupData, Booking, Customer } from './types'
+import type { BackupData, Booking, Customer, ToolPickupRecord } from './types'
 
 const DB_NAME = 'autokey-express'
-const DB_VERSION = 2
+const DB_VERSION = 3
 const CUSTOMER_STORE = 'customers'
 const BOOKING_STORE = 'bookings'
+const TOOL_PICKUP_STORE = 'toolPickups'
 const SETTINGS_STORE = 'settings'
 
 let databasePromise: Promise<IDBDatabase> | undefined
+
+function toolPickupForBooking(booking: Booking): ToolPickupRecord | null {
+  if (!booking.itemToolNeeded || !booking.itemToolVendor ||
+    booking.status === 'Completed' || booking.status === 'Cancelled') return null
+  return {
+    id: booking.id,
+    bookingId: booking.id,
+    vendor: booking.itemToolVendor,
+    customerName: booking.customerName,
+    year: booking.year,
+    make: booking.make,
+    model: booking.model,
+    appointmentDate: booking.date,
+    appointmentTime: booking.time,
+    createdAt: booking.createdAt
+  }
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   if (databasePromise) return databasePromise
@@ -28,6 +46,17 @@ function openDatabase(): Promise<IDBDatabase> {
         bookings.createIndex('customerId', 'customerId', { unique: false })
         bookings.createIndex('date', 'date', { unique: false })
         bookings.createIndex('status', 'status', { unique: false })
+      }
+      if (!db.objectStoreNames.contains(TOOL_PICKUP_STORE)) {
+        const toolPickups = db.createObjectStore(TOOL_PICKUP_STORE, { keyPath: 'id' })
+        const cursorRequest = request.transaction!.objectStore(BOOKING_STORE).openCursor()
+        cursorRequest.onsuccess = () => {
+          const cursor = cursorRequest.result
+          if (!cursor) return
+          const pickup = toolPickupForBooking(cursor.value as Booking)
+          if (pickup) toolPickups.put(pickup)
+          cursor.continue()
+        }
       }
       if (!db.objectStoreNames.contains(SETTINGS_STORE)) db.createObjectStore(SETTINGS_STORE)
     }
@@ -60,20 +89,24 @@ export async function getAll<T>(storeName: string): Promise<T[]> {
   return requestResult(transaction.objectStore(storeName).getAll())
 }
 
-export async function getRecords(): Promise<{ customers: Customer[]; bookings: Booking[] }> {
-  const [customers, bookings] = await Promise.all([
+export async function getRecords(): Promise<{ customers: Customer[]; bookings: Booking[]; toolPickups: ToolPickupRecord[] }> {
+  const [customers, bookings, toolPickups] = await Promise.all([
     getAll<Customer>(CUSTOMER_STORE),
-    getAll<Booking>(BOOKING_STORE)
+    getAll<Booking>(BOOKING_STORE),
+    getAll<ToolPickupRecord>(TOOL_PICKUP_STORE)
   ])
-  return { customers, bookings }
+  return { customers, bookings, toolPickups }
 }
 
 export async function saveBooking(booking: Booking, customer: Customer): Promise<void> {
   const db = await openDatabase()
   await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction([CUSTOMER_STORE, BOOKING_STORE], 'readwrite')
+    const transaction = db.transaction([CUSTOMER_STORE, BOOKING_STORE, TOOL_PICKUP_STORE], 'readwrite')
     transaction.objectStore(CUSTOMER_STORE).put(customer)
     transaction.objectStore(BOOKING_STORE).put(booking)
+    const pickup = toolPickupForBooking(booking)
+    if (pickup) transaction.objectStore(TOOL_PICKUP_STORE).put(pickup)
+    else transaction.objectStore(TOOL_PICKUP_STORE).delete(booking.id)
     transaction.oncomplete = () => resolve()
     transaction.onerror = () => reject(transaction.error ?? new Error('Unable to save this booking.'))
     transaction.onabort = () => reject(transaction.error ?? new Error('The booking save was cancelled.'))
@@ -93,19 +126,32 @@ export async function saveCustomer(customer: Customer): Promise<void> {
 
 export async function deleteBooking(id: string): Promise<void> {
   const db = await openDatabase()
-  await requestResult(db.transaction(BOOKING_STORE, 'readwrite').objectStore(BOOKING_STORE).delete(id))
+  const transaction = db.transaction([BOOKING_STORE, TOOL_PICKUP_STORE], 'readwrite')
+  transaction.objectStore(BOOKING_STORE).delete(id)
+  transaction.objectStore(TOOL_PICKUP_STORE).delete(id)
+  await new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error ?? new Error('Unable to delete this booking.'))
+    transaction.onabort = () => reject(transaction.error ?? new Error('The booking deletion was cancelled.'))
+  })
 }
 
 export async function replaceAllData(data: BackupData): Promise<void> {
   const db = await openDatabase()
   await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction([CUSTOMER_STORE, BOOKING_STORE], 'readwrite')
+    const transaction = db.transaction([CUSTOMER_STORE, BOOKING_STORE, TOOL_PICKUP_STORE], 'readwrite')
     const customers = transaction.objectStore(CUSTOMER_STORE)
     const bookings = transaction.objectStore(BOOKING_STORE)
+    const toolPickups = transaction.objectStore(TOOL_PICKUP_STORE)
     customers.clear()
     bookings.clear()
+    toolPickups.clear()
     data.customers.forEach(customer => customers.put(customer))
-    data.bookings.forEach(booking => bookings.put(booking))
+    data.bookings.forEach(booking => {
+      bookings.put(booking)
+      const pickup = toolPickupForBooking(booking)
+      if (pickup) toolPickups.put(pickup)
+    })
     transaction.oncomplete = () => resolve()
     transaction.onerror = () => reject(transaction.error ?? new Error('Unable to restore the backup.'))
     transaction.onabort = () => reject(transaction.error ?? new Error('The restore was cancelled.'))
