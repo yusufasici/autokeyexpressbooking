@@ -31,15 +31,16 @@ Offline caching takes effect after the first successful load. If the site is upd
 
 ## Data and backups
 
-- IndexedDB database: `autokey-express` (schema version 2), with customer, booking, and settings stores.
+- IndexedDB database: `autokey-express` (schema version 3), with customer, booking, tool-pickup, and settings stores.
 - Rescheduled bookings retain the previous appointment date and time in their history.
+- Active bookings marked as needing a tool create a separate, color-highlighted pickup record. Pickup records are rebuilt from booking data when restoring a backup.
 - **Settings → Export JSON backup** saves customers and bookings in a restorable backup.
 - **Settings → Restore from backup** replaces current customer and booking data after confirmation.
 - **Settings → Export bookings to CSV** downloads a spreadsheet-compatible booking list.
 
 ## Implemented
 
-Dashboard and revenue summaries; booking create/edit/status/delete with optional customer names and phone numbers; customer profiles and vehicle history; optional vehicle year (2000 onward), make-dependent model dropdowns, and custom entries; four price-range shortcuts that fill the lower bound, a single-price dropdown, and an optional editable custom agreed price; optional service addresses with shortcuts for Dukkan (1270 Finch Ave W. Unit 5), Ev (28 Eugenia Court), and Eski Dukkan (12 Milford Ave); half-hour appointment time selections from 9:00 AM through 10:00 PM with an optional before/after preference; month/week/day calendar; searchable and filterable bookings; reports by status, source, and service; JSON backup/restore; CSV export; PWA manifest, icons, and service-worker caching.
+Dashboard and revenue summaries; booking create/edit/status/delete with optional customer names and phone numbers; swipe-revealed booking status actions; customer profiles and vehicle history; optional vehicle year (2000 onward), make-dependent model dropdowns, and custom entries; four price-range shortcuts that fill the lower bound, a single-price dropdown, and an optional editable custom agreed price; optional service addresses with shortcuts for Dukkan (1270 Finch Ave W. Unit 5), Ev (28 Eugenia Court), and Eski Dukkan (12 Milford Ave); half-hour appointment time selections from 9:00 AM through 10:00 PM with an optional before/after preference; month/week/day calendar; searchable and filterable bookings; reports by status, source, and service; JSON backup/restore; CSV export; PWA manifest, icons, and service-worker caching.
 
 ## Current limitations
 
