@@ -135,15 +135,21 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .booking-list { overflow: visible; }
 .booking-entry { border-bottom: 1px solid #eff1f3; }
 .booking-entry:last-child { border-bottom: 0; }
-.booking-swipe-shell { --status-tray-width: min(390px, 92%); position: relative; overflow: hidden; touch-action: pan-y; }
+.booking-swipe-shell { --status-tray-width: min(150px, 64%); position: relative; overflow: hidden; touch-action: pan-y; }
+.booking-swipe-shell.actions-all { --status-tray-width: min(300px, 92%); }
 .booking-list-row { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 11px 15px; background: #fff; transition: transform .2s ease; }
 .booking-entry.has-tool-pickup .booking-list-row { padding-left: 12px; border-left: 3px solid #d7a643; background: #fffaf0; }
-.booking-swipe-shell.actions-open .booking-list-row { transform: translateX(calc(0px - var(--status-tray-width))); }
-.booking-swipe-actions { position: absolute; inset: 0 0 0 auto; width: var(--status-tray-width); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; }
-.booking-swipe-actions button { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px 2px; border: 0; border-left: 1px solid var(--line); color: #64737b; background: #f3f6f7; text-align: center; font-size: 9px; font-weight: 600; line-height: 1.15; }
-.booking-swipe-actions button span { overflow-wrap: anywhere; }
+.booking-swipe-shell.actions-left .booking-list-row, .booking-swipe-shell.actions-all .booking-list-row { transform: translateX(calc(0px - var(--status-tray-width))); }
+.booking-swipe-shell.actions-right .booking-list-row { transform: translateX(var(--status-tray-width)); }
+.booking-swipe-actions { position: absolute; inset: 0 0 0 auto; width: var(--status-tray-width); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; justify-items: center; gap: 6px; padding: 0 5px; }
+.booking-swipe-actions.actions-right { right: auto; left: 0; }
+.booking-swipe-actions.actions-all { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.booking-swipe-actions button { width: 46px; height: 44px; min-width: 0; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 9px; color: #64737b; background: #f3f6f7; }
 .booking-swipe-actions button.current { box-shadow: inset 0 0 0 2px currentColor; }
-.booking-swipe-actions button.swipe-delete { color: #aa565a; background: #fbefef; }
+.booking-swipe-actions button.status-new { color: #ad7b2b; background: #fbf4e8; }
+.booking-swipe-actions button.status-completed { color: #388365; background: #eaf5ef; }
+.booking-swipe-actions button.status-cancelled { color: #a56a70; background: #fbefef; }
+.booking-swipe-actions button.status-rescheduled { color: #6d71ac; background: #f0f0fb; }
 .list-item-main { min-width: 0; flex: 1; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: transparent; text-align: left; }
 .list-item-main .booking-main { gap: 3px; }
 .list-detail { color: #606f78 !important; }
@@ -392,8 +398,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   .list-item-main .booking-main span { max-width: 190px; }
   .list-item-side .status { padding: 4px 6px; font-size: 8px; }
   .list-item-side > strong { font-size: 10px; }
-  .booking-swipe-shell { --status-tray-width: min(390px, 96%); }
-  .booking-swipe-actions button { gap: 3px; font-size: 8px; }
+  .booking-swipe-shell.actions-all { --status-tray-width: min(300px, 96%); }
   .tool-pickup-record { min-height: 48px; gap: 7px; padding: 7px 10px; }
   .tool-pickup-copy small { font-size: 8px; }
   .calendar-toolbar { flex-wrap: wrap; gap: 9px; }
@@ -530,7 +535,10 @@ body, .app-shell { color: var(--ink); background: var(--page); }
 .booking-list-row { background: var(--surface); }
 .booking-entry.has-tool-pickup .booking-list-row { border-left-color: #c49a46; background: #27241c; }
 .booking-swipe-actions button { border-color: var(--line); color: #c1cdd3; background: var(--surface-raised); }
-.booking-swipe-actions button.swipe-delete { color: #f0a2a4; background: #40282a; }
+.booking-swipe-actions button.status-new { color: #e7c37d; background: #3b321f; }
+.booking-swipe-actions button.status-completed { color: #83d2a7; background: #1f382c; }
+.booking-swipe-actions button.status-cancelled { color: #eba2a5; background: #40282a; }
+.booking-swipe-actions button.status-rescheduled { color: #b7b7f0; background: #2e2f4d; }
 .tool-pickup-record { border-color: #55482b; color: #f0d48a; background: #342e20; }
 .tool-pickup-record > svg { color: #e2b95e; }
 .tool-pickup-copy small { color: #c7b477; }
