@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent,
 import {
   ArrowDownToLine, ArrowRight, BarChart3, CalendarDays, Check,
   ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileText, Filter, LayoutDashboard,
-  Package, Plus, Search, Settings, Users, X, Upload
+  MapPin, Navigation, Package, Plus, Search, Settings, Users, X, Upload
 } from 'lucide-react'
 import { getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, saveBooking, saveCustomer, setLastBackupDate } from './db'
 import type { BackupData, Booking, BookingStatus, Customer, CustomerSource, ItemToolVendor, Page, ServiceType, TimeQualifier, ToolPickupRecord } from './types'
@@ -23,6 +23,7 @@ const statusActionIcons: Record<BookingStatus, typeof Plus> = {
   Cancelled: X,
   Rescheduled: CalendarDays
 }
+const DEFAULT_BOOKING_STATUSES = new Set<BookingStatus>(['New', 'Rescheduled'])
 
 const emptyForm = {
   customerId: '', customerName: '', phone: '', customerSearch: '', year: '', make: '', makeOther: '', model: '', modelOther: '',
@@ -52,8 +53,34 @@ function formatDate(value: string, options: Intl.DateTimeFormatOptions = { month
   if (!value) return '—'
   return new Date(`${value}T12:00:00`).toLocaleDateString('en-CA', options)
 }
+type AddressSuggestion = { id: string; label: string }
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null
+}
+function photonAddressSuggestions(payload: unknown): AddressSuggestion[] {
+  const features = asRecord(payload)?.features
+  if (!Array.isArray(features)) return []
+  const seen = new Set<string>()
+  return features.flatMap((feature, index) => {
+    const properties = asRecord(asRecord(feature)?.properties)
+    if (!properties) return []
+    const text = (key: string) => typeof properties[key] === 'string' ? properties[key] as string : ''
+    const street = [text('housenumber'), text('street')].filter(Boolean).join(' ') || text('name')
+    const city = text('city') || text('town') || text('village') || text('municipality') || text('district')
+    const label = [...new Set([text('name'), street, text('postcode'), city, text('state'), text('country')].filter(Boolean))].join(', ')
+    return label ? [{ id: `${index}-${label}`, label }] : []
+  }).filter(suggestion => {
+    const key = suggestion.label.toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
 function money(value: number | null | undefined): string {
   return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 2 }).format(value ?? 0)
+}
+function googleMapsDirectionsUrl(address: string): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address.trim())}`
 }
 function shortTime(value: string): string {
   if (!value) return ''
@@ -137,7 +164,7 @@ export default function App() {
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
   const [form, setForm] = useState<BookingForm>(emptyForm)
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('default')
   const [sourceFilter, setSourceFilter] = useState('')
   const [serviceFilter, setServiceFilter] = useState('')
   const [dateFilter, setDateFilter] = useState('')
@@ -175,7 +202,10 @@ export default function App() {
     const query = search.trim().toLowerCase()
     return bookings.filter(item => {
       const matchesSearch = !query || [item.customerName, item.phone, item.make, item.model, item.year].join(' ').toLowerCase().includes(query)
-      return matchesSearch && (!statusFilter || item.status === statusFilter) &&
+      const matchesStatus = statusFilter === 'all' || (statusFilter === 'default'
+        ? DEFAULT_BOOKING_STATUSES.has(item.status)
+        : item.status === statusFilter)
+      return matchesSearch && matchesStatus &&
         (!sourceFilter || item.source === sourceFilter) && (!serviceFilter || item.service === serviceFilter) &&
         (!dateFilter || item.date === dateFilter)
     })
@@ -443,6 +473,111 @@ function Field({ label, required, children, hint }: { label: string; required?: 
   return <label className="field"><span>{label}{required && <b className="required"> *</b>}</span>{children}{hint && <small>{hint}</small>}</label>
 }
 
+function AddressAutocomplete({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([])
+  const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'empty' | 'error'>('idle')
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const skipQueryForValue = useRef('')
+
+  useEffect(() => {
+    if (skipQueryForValue.current === value) {
+      skipQueryForValue.current = ''
+      return
+    }
+    const query = value.trim()
+    if (query.length < 3) {
+      setSuggestions([])
+      setStatus('idle')
+      setOpen(false)
+      return
+    }
+    const controller = new AbortController()
+    setSuggestions([])
+    setStatus('idle')
+    setOpen(true)
+    const debounce = window.setTimeout(() => {
+      void (async () => {
+        setStatus('loading')
+        try {
+          const parameters = new URLSearchParams({ q: query, limit: '5', lang: 'en', lat: '43.6532', lon: '-79.3832' })
+          const response = await fetch(`https://photon.komoot.io/api/?${parameters}`, { signal: controller.signal })
+          if (!response.ok) throw new Error(`Address lookup returned ${response.status}`)
+          const payload: unknown = await response.json()
+          const results = photonAddressSuggestions(payload)
+          setSuggestions(results)
+          setStatus(results.length ? 'ready' : 'empty')
+        } catch (error) {
+          if (controller.signal.aborted) return
+          console.error('Address suggestion lookup failed', error)
+          setStatus('error')
+        }
+      })()
+    }, 450)
+    return () => {
+      window.clearTimeout(debounce)
+      controller.abort()
+    }
+  }, [value])
+
+  useEffect(() => {
+    if (!open) return
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick)
+  }, [open])
+
+  function chooseSuggestion(suggestion: AddressSuggestion) {
+    skipQueryForValue.current = suggestion.label === value ? '' : suggestion.label
+    onChange(suggestion.label)
+    setSuggestions([])
+    setStatus('idle')
+    setOpen(false)
+  }
+
+  const showMenu = open && (status === 'loading' || status === 'empty' || status === 'error' || suggestions.length > 0)
+  return <div className="address-autocomplete" ref={rootRef} onBlur={event => {
+    if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+  }}>
+    <div className="address-autocomplete-input">
+      <input
+        type="text"
+        value={value}
+        onChange={event => onChange(event.target.value)}
+        onFocus={() => { if (status !== 'idle') setOpen(true) }}
+        onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}
+        placeholder="Enter service address"
+        autoComplete="street-address"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={showMenu}
+        aria-controls={showMenu ? 'service-address-suggestions' : undefined}
+        aria-labelledby="service-address-label"
+      />
+      {showMenu && <div className="address-suggestion-menu" id="service-address-suggestions">
+        {status === 'loading' && <p className="address-suggestion-message" role="status">Searching address suggestions…</p>}
+        {status === 'error' && <p className="address-suggestion-message" role="status">Suggestions are unavailable right now. You can still enter the address manually.</p>}
+        {status === 'empty' && <p className="address-suggestion-message" role="status">No suggestions found. You can still enter the address manually.</p>}
+        {suggestions.length > 0 && <div role="listbox" aria-label="Address suggestions">
+          {suggestions.map(suggestion => <button
+            key={suggestion.id}
+            type="button"
+            className="address-suggestion-option"
+            role="option"
+            aria-selected="false"
+            onPointerDown={event => event.preventDefault()}
+            onClick={() => chooseSuggestion(suggestion)}
+          >{suggestion.label}</button>)}
+        </div>}
+        {suggestions.length > 0 && <small className="address-suggestion-attribution">Powered by <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a> and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>.</small>}
+      </div>}
+    </div>
+    <small className="address-autocomplete-note">Suggestions need internet. Manual address entry works offline.</small>
+  </div>
+}
+
 function BookingModal({ form, editing, customers, error, onChange, onChooseCustomer, onSubmit, onClose }: {
   form: BookingForm; editing: Booking | null; customers: Customer[]
   error: string
@@ -589,7 +724,14 @@ function BookingModal({ form, editing, customers, error, onChange, onChooseCusto
       </>}
       {step === 2 && <>
       <div className="form-section-title"><span>03</span><div><strong>Appointment</strong><small>When and where?</small></div></div>
-      <div className="address-field"><Field label="Service address"><input value={form.address} onChange={setText('address')} placeholder="Optional address" /></Field><div className="address-quick-options" aria-label="Address shortcuts">{ADDRESS_PRESETS.map(preset => <button key={preset.label} type="button" className={form.address === preset.address ? 'selected' : ''} aria-pressed={form.address === preset.address} onClick={() => onChange('address', preset.address)}>{preset.label}</button>)}</div></div>
+      <div className="field address-field">
+        <span id="service-address-label">Service address</span>
+        <AddressAutocomplete value={form.address} onChange={value => onChange('address', value)} />
+        <div className="address-field-tools">
+          <div className="address-quick-options" aria-label="Address shortcuts">{ADDRESS_PRESETS.map(preset => <button key={preset.label} type="button" className={form.address === preset.address ? 'selected' : ''} aria-pressed={form.address === preset.address} onClick={() => onChange('address', preset.address)}>{preset.label}</button>)}</div>
+          {editing && form.address.trim() && <a className="address-directions" href={googleMapsDirectionsUrl(form.address)} target="_blank" rel="noreferrer" aria-label="Open directions to the service address in Google Maps"><MapPin size={14} /> Directions</a>}
+        </div>
+      </div>
       <div className="form-grid two"><div><Field label="Appointment date" required><input type="date" value={form.date} onChange={setText('date')} required /></Field><div className="date-quick-options"><button type="button" className={form.date === todayDate ? 'selected' : ''} aria-pressed={form.date === todayDate} onClick={() => onChange('date', todayDate)}>Today</button><button type="button" className={form.date === tomorrowKey ? 'selected' : ''} aria-pressed={form.date === tomorrowKey} onClick={() => onChange('date', tomorrowKey)}>Tomorrow</button></div></div><Field label="Appointment time" required><div className="time-field-controls"><select aria-label="Appointment time" value={form.time} onChange={setText('time')} required><option value="">Time</option>{availableTimes.map(slot => <option key={slot.value} value={slot.value}>{slot.label}</option>)}</select><select aria-label="Time preference (optional)" value={form.timeQualifier} onChange={setText('timeQualifier')}><option value="">No preference</option><option value="Before">Before</option><option value="After">After</option></select></div></Field></div>
       <Field label="Additional notes"><textarea className="notes-input" rows={4} value={form.notes} onChange={setText('notes')} placeholder="Optional details" /></Field>
       {editing?.history.length ? <div className="history-note"><Clock3 size={15} /> Previous appointments: {editing.history.map(item => `${formatDate(item.date)} at ${appointmentTime(item.time, item.timeQualifier)}`).join(' · ')}</div> : null}
@@ -629,7 +771,7 @@ function BookingsPage({ bookings, toolPickups, search, setSearch, statusFilter, 
   tomorrowDate.setDate(tomorrowDate.getDate() + 1)
   const tomorrow = dateKey(tomorrowDate)
   const quickDate = dateFilter === today || dateFilter === tomorrow
-  const advancedFilterCount = [statusFilter, sourceFilter, serviceFilter, dateFilter && !quickDate ? dateFilter : ''].filter(Boolean).length
+  const advancedFilterCount = [statusFilter !== 'default' ? statusFilter : '', sourceFilter, serviceFilter, dateFilter && !quickDate ? dateFilter : ''].filter(Boolean).length
   const active = Boolean(search || advancedFilterCount || dateFilter)
   return <div><div className="page-heading"><div><p className="eyebrow">KEEP EVERY JOB IN ORDER</p><h1>Bookings</h1><p className="muted">Search, filter and manage your appointments.</p></div><button className="button primary desktop-only" onClick={onAdd}><Plus size={17} /> Add booking</button></div>
     <div className="toolbar">
@@ -641,13 +783,13 @@ function BookingsPage({ bookings, toolPickups, search, setSearch, statusFilter, 
       <details className="booking-filters">
         <summary><Filter size={15} />Filters{advancedFilterCount > 0 && <span>{advancedFilterCount}</span>}</summary>
         <div className="booking-filter-controls">
-          <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label="Filter by status"><option value="">All statuses</option>{STATUSES.map(item => <option key={item}>{item}</option>)}</select>
+          <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label="Filter by status"><option value="default">New &amp; Rescheduled</option><option value="all">All statuses</option>{STATUSES.map(item => <option key={item}>{item}</option>)}</select>
           <select value={sourceFilter} onChange={event => setSourceFilter(event.target.value)} aria-label="Filter by source"><option value="">All sources</option>{SOURCES.map(item => <option key={item}>{item}</option>)}</select>
           <select value={serviceFilter} onChange={event => setServiceFilter(event.target.value)} aria-label="Filter by service"><option value="">All services</option>{SERVICES.map(item => <option key={item}>{item}</option>)}</select>
-          <input type="date" value={dateFilter} onChange={event => setDateFilter(event.target.value)} aria-label="Filter by date" />
+          <input type="date" value={dateFilter} onChange={event => { setDateFilter(event.currentTarget.value); event.currentTarget.closest('details')?.removeAttribute('open') }} aria-label="Filter by date" />
         </div>
       </details>
-      {active && <button className="clear-filters" onClick={() => { setSearch(''); setStatusFilter(''); setSourceFilter(''); setServiceFilter(''); setDateFilter('') }}>Clear</button>}
+      {active && <button className="clear-filters" onClick={() => { setSearch(''); setStatusFilter('default'); setSourceFilter(''); setServiceFilter(''); setDateFilter('') }}>Clear</button>}
     </div>
     <div className="list-meta">{bookings.length} {bookings.length === 1 ? 'booking' : 'bookings'}{active ? ' found' : ''}</div>
     <div className="panel booking-list">{bookings.length ? bookings.map(item => <BookingListItem key={item.id} booking={item} toolPickup={toolPickups.find(pickup => pickup.bookingId === item.id)} onEdit={() => onEdit(item)} onStatus={status => onStatus(item, status)} />) : <EmptyState title="No bookings found" text={active ? 'Try adjusting your search or filters.' : 'Your appointments will show up here.'} action={!active ? <button className="button secondary" onClick={onAdd}><Plus size={16} /> Add booking</button> : undefined} />}</div>
@@ -657,6 +799,11 @@ function BookingsPage({ bookings, toolPickups, search, setSearch, statusFilter, 
 function BookingListItem({ booking, toolPickup, onEdit, onStatus }: { booking: Booking; toolPickup?: ToolPickupRecord; onEdit: () => void; onStatus: (status: BookingStatus) => void }) {
   const [actionsOpen, setActionsOpen] = useState<'left' | 'right' | 'all' | null>(null)
   const touchStartX = useRef<number | null>(null)
+  useEffect(() => {
+    if (!actionsOpen) return
+    const timeout = window.setTimeout(() => setActionsOpen(null), 5000)
+    return () => window.clearTimeout(timeout)
+  }, [actionsOpen])
   function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
     touchStartX.current = event.changedTouches[0]?.clientX ?? null
   }
@@ -672,13 +819,16 @@ function BookingListItem({ booking, toolPickup, onEdit, onStatus }: { booking: B
     : actionsOpen === 'right' ? ['Cancelled', 'Rescheduled'] : STATUSES
   return <div className={`booking-entry ${toolPickup ? 'has-tool-pickup' : ''}`}>
     <div className={`booking-swipe-shell ${actionsOpen ? `actions-open actions-${actionsOpen}` : ''}`} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onKeyDown={event => { if (event.key === 'Escape') setActionsOpen(null) }}>
-      {actionsOpen && <div className={`booking-swipe-actions actions-${actionsOpen}`} role="group" aria-label="Booking status actions">
+      {actionsOpen && <div className={`booking-swipe-actions actions-${actionsOpen}`} role="group" aria-label="Booking actions">
         {visibleStatuses.map(status => {
           const Icon = statusActionIcons[status]
           return <button type="button" key={status} className={`status-action ${statusClass(status)} ${status === booking.status ? 'current' : ''}`} aria-label={`Set status to ${status}`} title={status} aria-pressed={status === booking.status} onClick={() => { onStatus(status); setActionsOpen(null) }}>
             <Icon size={20} aria-hidden="true" />
           </button>
         })}
+        {actionsOpen === 'left' && booking.address.trim() && <a className="status-action navigation-action" href={googleMapsDirectionsUrl(booking.address)} target="_blank" rel="noreferrer" aria-label="Open directions to this booking in Google Maps" title="Google Maps" onClick={() => setActionsOpen(null)}>
+          <Navigation size={20} aria-hidden="true" />
+        </a>}
       </div>}
       <div className="booking-list-row">
         <button className="list-item-main" onClick={onEdit}><div className="booking-avatar">{customerInitials(booking.customerName)}</div><div className="booking-main"><strong>{customerDisplayName(booking.customerName)}</strong><span>{booking.phone && <>{booking.phone} <i>·</i> </>}{booking.year} {booking.make} {booking.model}</span><span className="list-detail">{formatDate(booking.date)} at {appointmentTime(booking.time, booking.timeQualifier)} <i>·</i> {booking.service}</span></div></button>

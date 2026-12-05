@@ -40,10 +40,13 @@ Offline caching takes effect after the first successful load. If the site is upd
 
 ## Implemented
 
-Dashboard and revenue summaries; booking create/edit/status with optional customer names and phone numbers; directional swipe status actions with icons; customer profiles and vehicle history; optional vehicle year (2000 onward), make-dependent model dropdowns, and custom entries; four price-range shortcuts that fill the lower bound, a single-price dropdown, and an optional editable custom agreed price; optional service addresses with shortcuts for Dukkan (1270 Finch Ave W. Unit 5), Ev (28 Eugenia Court), and Eski Dukkan (12 Milford Ave); half-hour appointment time selections from 9:00 AM through 10:00 PM with an optional before/after preference; month/week/day calendar; searchable and filterable bookings; reports by status, source, and service; JSON backup/restore; CSV export; PWA manifest, icons, and service-worker caching.
+Dashboard and revenue summaries; bookings default to New and Rescheduled with other statuses available by filter; booking create/edit/status with optional customer names and phone numbers; directional swipe status actions with icons; customer profiles and vehicle history; optional vehicle year (2000 onward), make-dependent model dropdowns, and custom entries; four price-range shortcuts that fill the lower bound, a single-price dropdown, and an optional editable custom agreed price; service-address shortcuts plus optional Photon/OpenStreetMap suggestions when online and a Google Maps directions link when editing a booking; half-hour appointment time selections from 9:00 AM through 10:00 PM with an optional before/after preference; month/week/day calendar; searchable and filterable bookings with date selection applied immediately; reports by status, source, and service; JSON backup/restore; CSV export; PWA manifest, icons, and service-worker caching.
+
+The bookings list also offers a Google Maps shortcut on left swipe; an open swipe tray closes automatically after five seconds if no action is selected.
 
 ## Current limitations
 
 - Data is not synchronized between browsers or devices. Export and move backups manually.
 - There is no authentication or encryption layer; protect access to the iPhone itself.
+- Address suggestions use the public Photon service and OpenStreetMap data when online; the service may be throttled or unavailable, but manual address entry still works offline.
 - Reports group completed revenue using the booking's appointment date.
