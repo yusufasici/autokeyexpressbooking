@@ -65,6 +65,9 @@ function photonAddressSuggestions(payload: unknown): AddressSuggestion[] {
     const properties = asRecord(asRecord(feature)?.properties)
     if (!properties) return []
     const text = (key: string) => typeof properties[key] === 'string' ? properties[key] as string : ''
+    const isOntario = text('state').trim().toLowerCase() === 'ontario'
+    const isCanada = text('country').trim().toLowerCase() === 'canada'
+    if (!isOntario || !isCanada) return []
     const street = [text('housenumber'), text('street')].filter(Boolean).join(' ') || text('name')
     const city = text('city') || text('town') || text('village') || text('municipality') || text('district')
     const label = [...new Set([text('name'), street, text('postcode'), city, text('state'), text('country')].filter(Boolean))].join(', ')
@@ -571,8 +574,13 @@ function AddressAutocomplete({ value, onChange }: { value: string; onChange: (va
             className="address-suggestion-option"
             role="option"
             aria-selected="false"
-            onPointerDown={event => event.preventDefault()}
-            onClick={() => chooseSuggestion(suggestion)}
+            onPointerDown={event => {
+              event.preventDefault()
+              chooseSuggestion(suggestion)
+            }}
+            onClick={event => {
+              if (event.detail === 0) chooseSuggestion(suggestion)
+            }}
           >{suggestion.label}</button>)}
         </div>}
         {suggestions.length > 0 && <small className="address-suggestion-attribution">Powered by <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a> and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>.</small>}

@@ -50,5 +50,5 @@ The booking form uses an in-app appointment calendar that applies the selected d
 
 - Data is not synchronized between browsers or devices. Export and move backups manually.
 - There is no authentication or encryption layer; protect access to the iPhone itself.
-- Address suggestions use the public Photon service and OpenStreetMap data when online; the service may be throttled or unavailable, but manual address entry still works offline.
+- Address suggestions are limited to Ontario, Canada and use the public Photon service and OpenStreetMap data when online; the service may be throttled or unavailable, but manual address entry still works offline.
 - Reports group completed revenue using the booking's appointment date.
