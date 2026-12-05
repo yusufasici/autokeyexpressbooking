@@ -44,6 +44,8 @@ Dashboard and revenue summaries; bookings default to New and Rescheduled with ot
 
 The bookings list also offers a Google Maps shortcut on left swipe; an open swipe tray closes automatically after five seconds if no action is selected.
 
+The booking form uses an in-app appointment calendar that applies the selected date immediately without a separate confirmation step.
+
 ## Current limitations
 
 - Data is not synchronized between browsers or devices. Export and move backups manually.

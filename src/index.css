@@ -294,9 +294,10 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .form-section-title small { color: #9aa4aa; font-size: 9px; }
 .form-grid { display: grid; gap: 12px; }
 .form-grid.two { grid-template-columns: 1fr 1fr; }
+.form-grid.appointment-grid { grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); }
 .form-grid.vehicle-grid { grid-template-columns: .7fr 1fr 1fr; }
 .field { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: #53616a; font-size: 10px; font-weight: 600; }
-.field input, .field select, .field textarea { width: 100%; min-width: 0; height: 39px; padding: 0 10px; border: 1px solid #e2e7e9; border-radius: 7px; outline: 0; color: #35464f; background: #fff; font-size: 11px; font-weight: 400; }
+.field input, .field select, .field textarea, .appointment-date-trigger { width: 100%; min-width: 0; height: 39px; padding: 0 10px; border: 1px solid #e2e7e9; border-radius: 7px; outline: 0; color: #35464f; background: #fff; font-size: 11px; font-weight: 400; }
 .field textarea.notes-input { height: 100px; min-height: 100px; padding: 10px; resize: vertical; line-height: 1.5; }
 .field input::placeholder { color: #b2bbc0; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: #7ebaa4; box-shadow: 0 0 0 3px rgba(68,158,125,.1); }
@@ -329,6 +330,21 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .date-quick-options, .address-quick-options { display: flex; gap: 6px; margin-top: 7px; }
 .date-quick-options button, .address-quick-options button { min-height: 26px; padding: 0 9px; border: 1px solid #e3e8e9; border-radius: 6px; color: #697780; background: #fff; font-size: 9px; }
 .date-quick-options button:hover, .date-quick-options button.selected, .address-quick-options button:hover, .address-quick-options button.selected { border-color: #a7cfc0; color: #237b63; background: #f0f8f4; }
+.appointment-date-picker { position: relative; min-width: 0; }
+.appointment-date-trigger { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; cursor: pointer; }
+.appointment-date-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appointment-date-trigger svg { flex: 0 0 auto; color: #7e8a92; }
+.appointment-date-calendar { position: absolute; top: calc(100% + 6px); left: 0; z-index: 15; width: min(300px, calc(100vw - 32px)); padding: 10px; border: 1px solid #e2e7e9; border-radius: 9px; background: #fff; box-shadow: 0 10px 24px rgba(27,45,56,.16); }
+.appointment-date-month-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+.appointment-date-month-header strong { color: #35464f; font-size: 11px; }
+.appointment-date-nav { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; color: #64737b; background: transparent; }
+.appointment-date-nav:hover, .appointment-date-day:hover:not(.selected) { background: #f0f8f4; }
+.appointment-date-weekdays, .appointment-date-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.appointment-date-weekdays span { height: 24px; display: grid; place-items: center; color: #87939b; font-size: 8px; font-weight: 600; }
+.appointment-date-day { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid transparent; border-radius: 7px; color: #42525c; background: transparent; font-size: 10px; }
+.appointment-date-day.outside-month { color: #aab4ba; }
+.appointment-date-day.today:not(.selected) { border-color: #a7cfc0; color: #237b63; font-weight: 700; }
+.appointment-date-day.selected { color: #fff; background: #22896d; font-weight: 700; }
 .address-autocomplete { min-width: 0; display: grid; gap: 5px; }
 .address-autocomplete-input { position: relative; }
 .address-suggestion-menu { position: absolute; top: calc(100% + 5px); right: 0; left: 0; z-index: 20; max-height: 220px; overflow-y: auto; padding: 5px; border: 1px solid #e2e7e9; border-radius: 9px; background: #fff; box-shadow: 0 10px 24px rgba(27,45,56,.14); }
@@ -459,7 +475,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   .form-grid.two { gap: 9px; }
   .form-grid.vehicle-grid { gap: 7px; }
   .field { font-size: 9px; }
-  .field input, .field select { height: 40px; padding: 0 8px; font-size: 10px; }
+  .field input, .field select, .appointment-date-trigger { height: 40px; padding: 0 8px; font-size: 10px; }
   .booking-form input:focus { font-size: 16px; }
   .customer-picker-trigger { height: 40px; padding: 0 8px; font-size: 10px; }
   .price-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -490,7 +506,7 @@ body, .app-shell { color: var(--ink); background: var(--page); }
 .modal-header, .calendar-agenda, .profile-metrics div,
 .customer-picker-menu, .searchbox, .booking-date-shortcuts button, .booking-filters > summary, .booking-filter-controls,
 .booking-filter-controls select, .booking-filter-controls > input, .today-button,
-.segmented, .customer-picker-trigger, .field input, .field select, .field textarea,
+.segmented, .customer-picker-trigger, .field input, .field select, .field textarea, .appointment-date-trigger,
 .price-presets button, .money-input, .date-quick-options button, .address-quick-options button {
   border-color: var(--line);
 }
@@ -523,7 +539,7 @@ body, .app-shell { color: var(--ink); background: var(--page); }
   color: var(--ink);
 }
 .button.secondary, .today-button, .segmented, .customer-picker-trigger,
-.field input, .field select, .field textarea, .searchbox, .booking-filters > summary,
+.field input, .field select, .field textarea, .appointment-date-trigger, .searchbox, .booking-filters > summary,
 .booking-date-shortcuts button, .booking-filter-controls, .booking-filter-controls select, .booking-filter-controls > input,
 .price-presets button, .money-input,
 .date-quick-options button, .address-quick-options button {
@@ -564,6 +580,12 @@ body, .app-shell { color: var(--ink); background: var(--page); }
 .address-suggestion-attribution a, .address-directions { color: #78d9b8; }
 .address-directions { border-color: #3d806b; background: #1b382f; }
 .address-directions:hover { color: #a1e9d1; background: #23483c; }
+.appointment-date-calendar { border-color: var(--line); background: var(--surface-raised); }
+.appointment-date-month-header strong, .appointment-date-day { color: var(--ink); }
+.appointment-date-weekdays span, .appointment-date-day.outside-month { color: var(--subtle); }
+.appointment-date-nav { color: #c1cdd3; }
+.appointment-date-nav:hover, .appointment-date-day:hover:not(.selected) { background: #1b382f; }
+.appointment-date-day.today:not(.selected) { border-color: #3d806b; color: #78d9b8; }
 .tool-pickup-record { border-color: #55482b; color: #f0d48a; background: #342e20; }
 .tool-pickup-record > svg { color: #e2b95e; }
 .tool-pickup-copy small { color: #c7b477; }

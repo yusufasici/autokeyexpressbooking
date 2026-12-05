@@ -255,6 +255,10 @@ export default function App() {
   }
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!form.date) {
+      setError('Choose an appointment date.')
+      return
+    }
     const enteredPrice = form.customPrice.trim()
     const agreedPrice = enteredPrice ? Number(enteredPrice) : null
     const enteredPhone = form.phone.trim()
@@ -578,6 +582,100 @@ function AddressAutocomplete({ value, onChange }: { value: string; onChange: (va
   </div>
 }
 
+function AppointmentDatePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [visibleMonth, setVisibleMonth] = useState(() => {
+    const date = value ? new Date(`${value}T12:00:00`) : new Date()
+    return new Date(date.getFullYear(), date.getMonth(), 1)
+  })
+  const rootRef = useRef<HTMLDivElement>(null)
+  const today = dateKey(new Date())
+  const firstDay = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1)
+  const calendarStart = new Date(firstDay)
+  calendarStart.setDate(1 - ((firstDay.getDay() + 6) % 7))
+  const days = Array.from({ length: 42 }, (_, index) => {
+    const day = new Date(calendarStart)
+    day.setDate(calendarStart.getDate() + index)
+    return day
+  })
+
+  useEffect(() => {
+    if (!open) return
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [open])
+
+  function toggleCalendar() {
+    if (!open) {
+      const date = value ? new Date(`${value}T12:00:00`) : new Date()
+      setVisibleMonth(new Date(date.getFullYear(), date.getMonth(), 1))
+    }
+    setOpen(current => !current)
+  }
+
+  function shiftMonth(amount: number) {
+    setVisibleMonth(current => new Date(current.getFullYear(), current.getMonth() + amount, 1))
+  }
+
+  function chooseDate(date: Date) {
+    onChange(dateKey(date))
+    setOpen(false)
+  }
+
+  return <div className="appointment-date-picker" ref={rootRef}>
+    <button
+      type="button"
+      className="appointment-date-trigger"
+      aria-label="Choose appointment date"
+      aria-labelledby="appointment-date-label"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls={open ? 'appointment-date-calendar' : undefined}
+      aria-required="true"
+      onClick={toggleCalendar}
+    >
+      <span className="appointment-date-value">{value ? formatDate(value, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Choose date'}</span>
+      <CalendarDays size={16} aria-hidden="true" />
+    </button>
+    {open && <div className="appointment-date-calendar" id="appointment-date-calendar" role="dialog" aria-label="Select appointment date">
+      <div className="appointment-date-month-header">
+        <button type="button" className="appointment-date-nav" aria-label="Previous month" onClick={() => shiftMonth(-1)}><ChevronLeft size={17} /></button>
+        <strong>{visibleMonth.toLocaleDateString('en-CA', { month: 'long', year: 'numeric' })}</strong>
+        <button type="button" className="appointment-date-nav" aria-label="Next month" onClick={() => shiftMonth(1)}><ChevronRight size={17} /></button>
+      </div>
+      <div className="appointment-date-weekdays" aria-hidden="true">
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <span key={day}>{day}</span>)}
+      </div>
+      <div className="appointment-date-days">
+        {days.map(day => {
+          const key = dateKey(day)
+          const selected = key === value
+          const isToday = key === today
+          return <button
+            type="button"
+            key={key}
+            className={`appointment-date-day ${day.getMonth() !== visibleMonth.getMonth() ? 'outside-month' : ''} ${selected ? 'selected' : ''} ${isToday ? 'today' : ''}`}
+            aria-label={day.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+            aria-pressed={selected}
+            aria-current={isToday ? 'date' : undefined}
+            onClick={() => chooseDate(day)}
+          >{day.getDate()}</button>
+        })}
+      </div>
+    </div>}
+  </div>
+}
+
 function BookingModal({ form, editing, customers, error, onChange, onChooseCustomer, onSubmit, onClose }: {
   form: BookingForm; editing: Booking | null; customers: Customer[]
   error: string
@@ -732,7 +830,14 @@ function BookingModal({ form, editing, customers, error, onChange, onChooseCusto
           {editing && form.address.trim() && <a className="address-directions" href={googleMapsDirectionsUrl(form.address)} target="_blank" rel="noreferrer" aria-label="Open directions to the service address in Google Maps"><MapPin size={14} /> Directions</a>}
         </div>
       </div>
-      <div className="form-grid two"><div><Field label="Appointment date" required><input type="date" value={form.date} onChange={setText('date')} required /></Field><div className="date-quick-options"><button type="button" className={form.date === todayDate ? 'selected' : ''} aria-pressed={form.date === todayDate} onClick={() => onChange('date', todayDate)}>Today</button><button type="button" className={form.date === tomorrowKey ? 'selected' : ''} aria-pressed={form.date === tomorrowKey} onClick={() => onChange('date', tomorrowKey)}>Tomorrow</button></div></div><Field label="Appointment time" required><div className="time-field-controls"><select aria-label="Appointment time" value={form.time} onChange={setText('time')} required><option value="">Time</option>{availableTimes.map(slot => <option key={slot.value} value={slot.value}>{slot.label}</option>)}</select><select aria-label="Time preference (optional)" value={form.timeQualifier} onChange={setText('timeQualifier')}><option value="">No preference</option><option value="Before">Before</option><option value="After">After</option></select></div></Field></div>
+      <div className="form-grid appointment-grid">
+        <div className="field appointment-date-field">
+          <span id="appointment-date-label">Appointment date <b className="required">*</b></span>
+          <AppointmentDatePicker value={form.date} onChange={value => onChange('date', value)} />
+          <div className="date-quick-options"><button type="button" className={form.date === todayDate ? 'selected' : ''} aria-pressed={form.date === todayDate} onClick={() => onChange('date', todayDate)}>Today</button><button type="button" className={form.date === tomorrowKey ? 'selected' : ''} aria-pressed={form.date === tomorrowKey} onClick={() => onChange('date', tomorrowKey)}>Tomorrow</button></div>
+        </div>
+        <Field label="Appointment time" required><div className="time-field-controls"><select aria-label="Appointment time" value={form.time} onChange={setText('time')} required><option value="">Time</option>{availableTimes.map(slot => <option key={slot.value} value={slot.value}>{slot.label}</option>)}</select><select aria-label="Time preference (optional)" value={form.timeQualifier} onChange={setText('timeQualifier')}><option value="">No preference</option><option value="Before">Before</option><option value="After">After</option></select></div></Field>
+      </div>
       <Field label="Additional notes"><textarea className="notes-input" rows={4} value={form.notes} onChange={setText('notes')} placeholder="Optional details" /></Field>
       {editing?.history.length ? <div className="history-note"><Clock3 size={15} /> Previous appointments: {editing.history.map(item => `${formatDate(item.date)} at ${appointmentTime(item.time, item.timeQualifier)}`).join(' · ')}</div> : null}
       </>}
