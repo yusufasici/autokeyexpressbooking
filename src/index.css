@@ -397,7 +397,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   .page-heading .muted { max-width: 260px; font-size: 11px; }
   .eyebrow { font-size: 8px; }
   .desktop-only { display: none !important; }
-  .bottom-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 10; display: grid; grid-template-columns: repeat(6, 1fr); padding: 7px 3px calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid #e9edef; background: rgba(255,255,255,.97); backdrop-filter: blur(14px); }
+  .bottom-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 10; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 7px 3px calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid #e9edef; background: rgba(255,255,255,.97); backdrop-filter: blur(14px); }
   .bottom-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 4px 0 2px; border: 0; color: #89949b; background: transparent; font-size: 8px; }
   .bottom-nav button.active { color: #20876a; font-weight: 700; }
   .stat-grid { grid-template-columns: 1fr 1fr; gap: 9px; }
