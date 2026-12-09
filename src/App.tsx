@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent,
 import {
   ArrowDownToLine, ArrowRight, BarChart3, CalendarDays, Check,
   ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileText, Filter, LayoutDashboard,
-  MapPin, MessageCircle, Navigation, Package, Phone, Plus, Search, Settings, Users, X, Upload
+  MapPin, MessageCircle, Navigation, Package, Phone, Plus, Search, Settings, X, Upload
 } from 'lucide-react'
 import { getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, saveBooking, saveCustomer, setLastBackupDate } from './db'
 import type { BackupData, Booking, BookingStatus, Customer, CustomerSource, ItemToolVendor, Page, ServiceType, TimeQualifier, ToolPickupRecord } from './types'
@@ -13,7 +13,6 @@ const navigation: { name: Page; icon: typeof LayoutDashboard }[] = [
   { name: 'Dashboard', icon: LayoutDashboard },
   { name: 'Calendar', icon: CalendarDays },
   { name: 'Bookings', icon: FileText },
-  { name: 'Customers', icon: Users },
   { name: 'Reports', icon: BarChart3 },
   { name: 'Settings', icon: Settings }
 ]
