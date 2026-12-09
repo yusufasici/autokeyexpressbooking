@@ -879,6 +879,12 @@ function BookingsPage({ bookings, toolPickups, search, setSearch, statusFilter, 
   sourceFilter: string; setSourceFilter: (value: string) => void; serviceFilter: string; setServiceFilter: (value: string) => void; dateFilter: string; setDateFilter: (value: string) => void
   onAdd: () => void; onEdit: (booking: Booking) => void; onStatus: (booking: Booking, status: BookingStatus) => void
 }) {
+  const [openSwipe, setOpenSwipe] = useState<{ bookingId: string; direction: 'left' | 'right' | 'all' } | null>(null)
+  useEffect(() => {
+    if (!openSwipe) return
+    const timeout = window.setTimeout(() => setOpenSwipe(null), 5000)
+    return () => window.clearTimeout(timeout)
+  }, [openSwipe])
   const today = dateKey(new Date())
   const tomorrowDate = new Date()
   tomorrowDate.setDate(tomorrowDate.getDate() + 1)
@@ -905,18 +911,12 @@ function BookingsPage({ bookings, toolPickups, search, setSearch, statusFilter, 
       {active && <button className="clear-filters" onClick={() => { setSearch(''); setStatusFilter('default'); setSourceFilter(''); setServiceFilter(''); setDateFilter('') }}>Clear</button>}
     </div>
     <div className="list-meta">{bookings.length} {bookings.length === 1 ? 'booking' : 'bookings'}{active ? ' found' : ''}</div>
-    <div className="panel booking-list">{bookings.length ? bookings.map(item => <BookingListItem key={item.id} booking={item} toolPickup={toolPickups.find(pickup => pickup.bookingId === item.id)} onEdit={() => onEdit(item)} onStatus={status => onStatus(item, status)} />) : <EmptyState title="No bookings found" text={active ? 'Try adjusting your search or filters.' : 'Your appointments will show up here.'} action={!active ? <button className="button secondary" onClick={onAdd}><Plus size={16} /> Add booking</button> : undefined} />}</div>
+    <div className="panel booking-list">{bookings.length ? bookings.map(item => <BookingListItem key={item.id} booking={item} toolPickup={toolPickups.find(pickup => pickup.bookingId === item.id)} actionsOpen={openSwipe?.bookingId === item.id ? openSwipe.direction : null} onActionsOpenChange={direction => setOpenSwipe(current => direction ? { bookingId: item.id, direction } : current?.bookingId === item.id ? null : current)} onEdit={() => onEdit(item)} onStatus={status => onStatus(item, status)} />) : <EmptyState title="No bookings found" text={active ? 'Try adjusting your search or filters.' : 'Your appointments will show up here.'} action={!active ? <button className="button secondary" onClick={onAdd}><Plus size={16} /> Add booking</button> : undefined} />}</div>
   </div>
 }
 
-function BookingListItem({ booking, toolPickup, onEdit, onStatus }: { booking: Booking; toolPickup?: ToolPickupRecord; onEdit: () => void; onStatus: (status: BookingStatus) => void }) {
-  const [actionsOpen, setActionsOpen] = useState<'left' | 'right' | 'all' | null>(null)
+function BookingListItem({ booking, toolPickup, actionsOpen, onActionsOpenChange, onEdit, onStatus }: { booking: Booking; toolPickup?: ToolPickupRecord; actionsOpen: 'left' | 'right' | 'all' | null; onActionsOpenChange: (direction: 'left' | 'right' | 'all' | null) => void; onEdit: () => void; onStatus: (status: BookingStatus) => void }) {
   const touchStartX = useRef<number | null>(null)
-  useEffect(() => {
-    if (!actionsOpen) return
-    const timeout = window.setTimeout(() => setActionsOpen(null), 5000)
-    return () => window.clearTimeout(timeout)
-  }, [actionsOpen])
   function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
     touchStartX.current = event.changedTouches[0]?.clientX ?? null
   }
@@ -925,9 +925,9 @@ function BookingListItem({ booking, toolPickup, onEdit, onStatus }: { booking: B
     touchStartX.current = null
     if (startX === null) return
     const endX = event.changedTouches[0]?.clientX
-    if (endX !== undefined && Math.abs(endX - startX) > 40) setActionsOpen(endX < startX ? 'left' : 'right')
+    if (endX !== undefined && Math.abs(endX - startX) > 40) onActionsOpenChange(endX < startX ? 'left' : 'right')
   }
-  const visibleStatuses: readonly BookingStatus[] = actionsOpen === 'left'
+  const visibleStatuses: readonly BookingStatus[] = actionsOpen === 'right'
     ? ['Cancelled', 'New', 'Completed']
     : STATUSES
   const phoneHref = booking.phone.trim() ? normalizePhone(booking.phone) : ''
@@ -935,30 +935,30 @@ function BookingListItem({ booking, toolPickup, onEdit, onStatus }: { booking: B
   const messageHref = phoneHref ? `sms:${phoneHref}` : ''
   const directionsHref = booking.address.trim() ? googleMapsDirectionsUrl(booking.address) : ''
   return <div className={`booking-entry ${toolPickup ? 'has-tool-pickup' : ''}`}>
-    <div className={`booking-swipe-shell ${actionsOpen ? `actions-open actions-${actionsOpen}` : ''}`} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onKeyDown={event => { if (event.key === 'Escape') setActionsOpen(null) }}>
+    <div className={`booking-swipe-shell ${actionsOpen ? `actions-open actions-${actionsOpen}` : ''}`} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onKeyDown={event => { if (event.key === 'Escape') onActionsOpenChange(null) }}>
       {actionsOpen && <div className={`booking-swipe-actions actions-${actionsOpen}`} role="group" aria-label="Booking actions">
-        {(actionsOpen === 'left' || actionsOpen === 'all') && visibleStatuses.map(status => {
+        {(actionsOpen === 'right' || actionsOpen === 'all') && visibleStatuses.map(status => {
           const Icon = statusActionIcons[status]
           const actionLabel = status === 'Completed' ? 'Done' : status
-          return <button type="button" key={status} className={`status-action ${statusClass(status)} ${status === booking.status ? 'current' : ''}`} aria-label={`Set status to ${actionLabel}`} title={actionLabel} aria-pressed={status === booking.status} onClick={() => { onStatus(status); setActionsOpen(null) }}>
+          return <button type="button" key={status} className={`status-action ${statusClass(status)} ${status === booking.status ? 'current' : ''}`} aria-label={`Set status to ${actionLabel}`} title={actionLabel} aria-pressed={status === booking.status} onClick={() => { onStatus(status); onActionsOpenChange(null) }}>
             <Icon size={20} aria-hidden="true" />
           </button>
         })}
-        {actionsOpen === 'right' && <>
-          <a className={`status-action call-action${callHref ? '' : ' unavailable'}`} href={callHref || undefined} aria-disabled={!callHref} aria-label="Call customer" title="Call" onClick={event => { if (!callHref) event.preventDefault(); else setActionsOpen(null) }}>
+        {actionsOpen === 'left' && <>
+          <a className={`status-action call-action${callHref ? '' : ' unavailable'}`} href={callHref || undefined} aria-disabled={!callHref} aria-label="Call customer" title="Call" onClick={event => { if (!callHref) event.preventDefault(); else onActionsOpenChange(null) }}>
             <Phone size={20} aria-hidden="true" />
           </a>
-          <a className={`status-action message-action${messageHref ? '' : ' unavailable'}`} href={messageHref || undefined} aria-disabled={!messageHref} aria-label="Message customer" title="Message" onClick={event => { if (!messageHref) event.preventDefault(); else setActionsOpen(null) }}>
+          <a className={`status-action message-action${messageHref ? '' : ' unavailable'}`} href={messageHref || undefined} aria-disabled={!messageHref} aria-label="Message customer" title="Message" onClick={event => { if (!messageHref) event.preventDefault(); else onActionsOpenChange(null) }}>
             <MessageCircle size={20} aria-hidden="true" />
           </a>
-          <a className={`status-action navigation-action${directionsHref ? '' : ' unavailable'}`} href={directionsHref || undefined} target="_blank" rel="noreferrer" aria-disabled={!directionsHref} aria-label="Open directions to this booking in Google Maps" title="Navigate" onClick={event => { if (!directionsHref) event.preventDefault(); else setActionsOpen(null) }}>
+          <a className={`status-action navigation-action${directionsHref ? '' : ' unavailable'}`} href={directionsHref || undefined} target="_blank" rel="noreferrer" aria-disabled={!directionsHref} aria-label="Open directions to this booking in Google Maps" title="Navigate" onClick={event => { if (!directionsHref) event.preventDefault(); else onActionsOpenChange(null) }}>
             <Navigation size={20} aria-hidden="true" />
           </a>
         </>}
       </div>}
       <div className="booking-list-row">
         <button className="list-item-main" onClick={onEdit}><div className="booking-avatar">{customerInitials(booking.customerName)}</div><div className="booking-main"><strong>{customerDisplayName(booking.customerName)}</strong><span>{booking.phone && <>{booking.phone} <i>·</i> </>}{booking.year} {booking.make} {booking.model}</span><span className="list-detail">{formatDate(booking.date)} at {appointmentTime(booking.time, booking.timeQualifier)} <i>·</i> {booking.service}</span></div></button>
-        <div className="list-item-side"><button type="button" className={`${statusClass(booking.status)} status-control`} aria-label={`Change status, currently ${booking.status}`} aria-expanded={Boolean(actionsOpen)} onClick={() => setActionsOpen(open => open ? null : 'all')}><span />{booking.status}<ChevronDown size={12} /></button><strong>{booking.agreedPrice === null ? '—' : money(booking.agreedPrice)}</strong></div>
+        <div className="list-item-side"><button type="button" className={`${statusClass(booking.status)} status-control`} aria-label={`Change status, currently ${booking.status}`} aria-expanded={Boolean(actionsOpen)} onClick={() => onActionsOpenChange(actionsOpen ? null : 'all')}><span />{booking.status}<ChevronDown size={12} /></button><strong>{booking.agreedPrice === null ? '—' : money(booking.agreedPrice)}</strong></div>
       </div>
     </div>
     {toolPickup && <div className="tool-pickup-record" role="note" aria-label={`Tool pickup needed from ${toolPickup.vendor}`}>
