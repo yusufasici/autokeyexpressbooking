@@ -22,6 +22,7 @@ const statusActionIcons: Record<BookingStatus, typeof Plus> = {
   Cancelled: X,
   Rescheduled: CalendarDays
 }
+const reviewRequestMessage = 'Thanks for choosing AutoKey Express for your locksmith needs! If you’re happy with our service, we’d really appreciate a quick Google review: https://g.page/r/CXycv55inB51EBM/review'
 const DEFAULT_BOOKING_STATUSES = new Set<BookingStatus>(['New', 'Rescheduled'])
 
 const emptyForm = {
@@ -329,7 +330,9 @@ export default function App() {
     try {
       await saveBooking(updated, customer)
       await reload()
-      setToast(`Marked ${status.toLowerCase()}`)
+      setToast(status === 'Completed' && !normalizePhone(booking.phone)
+        ? 'Marked completed; no phone number available for review text'
+        : `Marked ${status.toLowerCase()}`)
     } catch (reason) { setError(errorText(reason)) }
   }
   async function addCustomer(event: FormEvent<HTMLFormElement>) {
@@ -932,14 +935,20 @@ function BookingListItem({ booking, toolPickup, actionsOpen, onActionsOpenChange
   const phoneHref = booking.phone.trim() ? normalizePhone(booking.phone) : ''
   const callHref = phoneHref ? `tel:${phoneHref}` : ''
   const messageHref = phoneHref ? `sms:${phoneHref}` : ''
+  const reviewMessageHref = phoneHref ? `sms:${phoneHref}?body=${encodeURIComponent(reviewRequestMessage)}` : ''
   const directionsHref = booking.address.trim() ? googleMapsDirectionsUrl(booking.address) : ''
   return <div className={`booking-entry ${toolPickup ? 'has-tool-pickup' : ''}`}>
     <div className={`booking-swipe-shell ${actionsOpen ? `actions-open actions-${actionsOpen}` : ''}`} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onKeyDown={event => { if (event.key === 'Escape') onActionsOpenChange(null) }}>
       {actionsOpen && <div className={`booking-swipe-actions actions-${actionsOpen}`} role="group" aria-label="Booking actions">
         {(actionsOpen === 'right' || actionsOpen === 'all') && visibleStatuses.map(status => {
           const Icon = statusActionIcons[status]
-          const actionLabel = status === 'Completed' ? 'Done' : status
-          return <button type="button" key={status} className={`status-action ${statusClass(status)} ${status === booking.status ? 'current' : ''}`} aria-label={`Set status to ${actionLabel}`} title={actionLabel} aria-pressed={status === booking.status} onClick={() => { onStatus(status); onActionsOpenChange(null) }}>
+          const actionLabel = status === 'Completed' ? 'Done' : status === 'Cancelled' ? 'Cancel' : status
+          const prepareReviewText = actionsOpen === 'right' && status === 'Completed' && booking.status !== 'Completed' && reviewMessageHref
+          const onSelectStatus = () => { onStatus(status); onActionsOpenChange(null) }
+          if (prepareReviewText) return <a key={status} className={`status-action ${statusClass(status)}`} href={reviewMessageHref} aria-label="Mark done and open review text" title="Done" onClick={onSelectStatus}>
+            <Icon size={20} aria-hidden="true" />
+          </a>
+          return <button type="button" key={status} className={`status-action ${statusClass(status)} ${status === booking.status ? 'current' : ''}`} aria-label={`Set status to ${actionLabel}`} title={actionLabel} aria-pressed={status === booking.status} onClick={onSelectStatus}>
             <Icon size={20} aria-hidden="true" />
           </button>
         })}
@@ -947,7 +956,7 @@ function BookingListItem({ booking, toolPickup, actionsOpen, onActionsOpenChange
           <a className={`status-action call-action${callHref ? '' : ' unavailable'}`} href={callHref || undefined} aria-disabled={!callHref} aria-label="Call customer" title="Call" onClick={event => { if (!callHref) event.preventDefault(); else onActionsOpenChange(null) }}>
             <Phone size={20} aria-hidden="true" />
           </a>
-          <a className={`status-action message-action${messageHref ? '' : ' unavailable'}`} href={messageHref || undefined} aria-disabled={!messageHref} aria-label="Message customer" title="Message" onClick={event => { if (!messageHref) event.preventDefault(); else onActionsOpenChange(null) }}>
+          <a className={`status-action message-action${messageHref ? '' : ' unavailable'}`} href={messageHref || undefined} aria-disabled={!messageHref} aria-label="Text customer" title="Text" onClick={event => { if (!messageHref) event.preventDefault(); else onActionsOpenChange(null) }}>
             <MessageCircle size={20} aria-hidden="true" />
           </a>
           <a className={`status-action navigation-action${directionsHref ? '' : ' unavailable'}`} href={directionsHref || undefined} target="_blank" rel="noreferrer" aria-disabled={!directionsHref} aria-label="Open directions to this booking in Google Maps" title="Navigate" onClick={event => { if (!directionsHref) event.preventDefault(); else onActionsOpenChange(null) }}>
