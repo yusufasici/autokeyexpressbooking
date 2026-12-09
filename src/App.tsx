@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent,
 import {
   ArrowDownToLine, ArrowRight, BarChart3, CalendarDays, Check,
   ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileText, Filter, LayoutDashboard,
-  MapPin, Navigation, Package, Plus, Search, Settings, Users, X, Upload
+  MapPin, MessageCircle, Navigation, Package, Phone, Plus, Search, Settings, Users, X, Upload
 } from 'lucide-react'
 import { getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, saveBooking, saveCustomer, setLastBackupDate } from './db'
 import type { BackupData, Booking, BookingStatus, Customer, CustomerSource, ItemToolVendor, Page, ServiceType, TimeQualifier, ToolPickupRecord } from './types'
@@ -928,20 +928,33 @@ function BookingListItem({ booking, toolPickup, onEdit, onStatus }: { booking: B
     if (endX !== undefined && Math.abs(endX - startX) > 40) setActionsOpen(endX < startX ? 'left' : 'right')
   }
   const visibleStatuses: readonly BookingStatus[] = actionsOpen === 'left'
-    ? ['New', 'Completed']
-    : actionsOpen === 'right' ? ['Cancelled', 'Rescheduled'] : STATUSES
+    ? ['Cancelled', 'New', 'Completed']
+    : STATUSES
+  const phoneHref = booking.phone.trim() ? normalizePhone(booking.phone) : ''
+  const callHref = phoneHref ? `tel:${phoneHref}` : ''
+  const messageHref = phoneHref ? `sms:${phoneHref}` : ''
+  const directionsHref = booking.address.trim() ? googleMapsDirectionsUrl(booking.address) : ''
   return <div className={`booking-entry ${toolPickup ? 'has-tool-pickup' : ''}`}>
     <div className={`booking-swipe-shell ${actionsOpen ? `actions-open actions-${actionsOpen}` : ''}`} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onKeyDown={event => { if (event.key === 'Escape') setActionsOpen(null) }}>
       {actionsOpen && <div className={`booking-swipe-actions actions-${actionsOpen}`} role="group" aria-label="Booking actions">
-        {visibleStatuses.map(status => {
+        {(actionsOpen === 'left' || actionsOpen === 'all') && visibleStatuses.map(status => {
           const Icon = statusActionIcons[status]
-          return <button type="button" key={status} className={`status-action ${statusClass(status)} ${status === booking.status ? 'current' : ''}`} aria-label={`Set status to ${status}`} title={status} aria-pressed={status === booking.status} onClick={() => { onStatus(status); setActionsOpen(null) }}>
+          const actionLabel = status === 'Completed' ? 'Done' : status
+          return <button type="button" key={status} className={`status-action ${statusClass(status)} ${status === booking.status ? 'current' : ''}`} aria-label={`Set status to ${actionLabel}`} title={actionLabel} aria-pressed={status === booking.status} onClick={() => { onStatus(status); setActionsOpen(null) }}>
             <Icon size={20} aria-hidden="true" />
           </button>
         })}
-        {actionsOpen === 'left' && booking.address.trim() && <a className="status-action navigation-action" href={googleMapsDirectionsUrl(booking.address)} target="_blank" rel="noreferrer" aria-label="Open directions to this booking in Google Maps" title="Google Maps" onClick={() => setActionsOpen(null)}>
-          <Navigation size={20} aria-hidden="true" />
-        </a>}
+        {actionsOpen === 'right' && <>
+          <a className={`status-action call-action${callHref ? '' : ' unavailable'}`} href={callHref || undefined} aria-disabled={!callHref} aria-label="Call customer" title="Call" onClick={event => { if (!callHref) event.preventDefault(); else setActionsOpen(null) }}>
+            <Phone size={20} aria-hidden="true" />
+          </a>
+          <a className={`status-action message-action${messageHref ? '' : ' unavailable'}`} href={messageHref || undefined} aria-disabled={!messageHref} aria-label="Message customer" title="Message" onClick={event => { if (!messageHref) event.preventDefault(); else setActionsOpen(null) }}>
+            <MessageCircle size={20} aria-hidden="true" />
+          </a>
+          <a className={`status-action navigation-action${directionsHref ? '' : ' unavailable'}`} href={directionsHref || undefined} target="_blank" rel="noreferrer" aria-disabled={!directionsHref} aria-label="Open directions to this booking in Google Maps" title="Navigate" onClick={event => { if (!directionsHref) event.preventDefault(); else setActionsOpen(null) }}>
+            <Navigation size={20} aria-hidden="true" />
+          </a>
+        </>}
       </div>}
       <div className="booking-list-row">
         <button className="list-item-main" onClick={onEdit}><div className="booking-avatar">{customerInitials(booking.customerName)}</div><div className="booking-main"><strong>{customerDisplayName(booking.customerName)}</strong><span>{booking.phone && <>{booking.phone} <i>·</i> </>}{booking.year} {booking.make} {booking.model}</span><span className="list-detail">{formatDate(booking.date)} at {appointmentTime(booking.time, booking.timeQualifier)} <i>·</i> {booking.service}</span></div></button>

@@ -137,6 +137,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .booking-entry:last-child { border-bottom: 0; }
 .booking-swipe-shell { --status-tray-width: min(150px, 64%); position: relative; overflow: hidden; touch-action: pan-y; }
 .booking-swipe-shell.actions-left { --status-tray-width: min(210px, 72%); }
+.booking-swipe-shell.actions-right { --status-tray-width: min(210px, 72%); }
 .booking-swipe-shell.actions-all { --status-tray-width: min(300px, 92%); }
 .booking-list-row { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 11px 15px; background: #fff; transition: transform .2s ease; }
 .booking-entry.has-tool-pickup .booking-list-row { padding-left: 12px; border-left: 3px solid #d7a643; background: #fffaf0; }
@@ -144,10 +145,11 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .booking-swipe-shell.actions-right .booking-list-row { transform: translateX(var(--status-tray-width)); }
 .booking-swipe-actions { position: absolute; inset: 0 0 0 auto; width: var(--status-tray-width); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; justify-items: center; gap: 6px; padding: 0 5px; }
 .booking-swipe-actions.actions-left { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.booking-swipe-actions.actions-right { right: auto; left: 0; }
+.booking-swipe-actions.actions-right { right: auto; left: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .booking-swipe-actions.actions-all { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .booking-swipe-actions button, .booking-swipe-actions a { width: 46px; height: 44px; min-width: 0; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 9px; color: #64737b; background: #f3f6f7; }
 .booking-swipe-actions a { text-decoration: none; }
+.booking-swipe-actions a.unavailable { opacity: .45; cursor: not-allowed; }
 .booking-swipe-actions button.current { box-shadow: inset 0 0 0 2px currentColor; }
 .booking-swipe-actions button.status-new { color: #ad7b2b; background: #fbf4e8; }
 .booking-swipe-actions button.status-completed { color: #388365; background: #eaf5ef; }
