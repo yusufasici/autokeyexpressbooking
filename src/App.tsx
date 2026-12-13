@@ -771,7 +771,7 @@ function TransactionsPage({ records, onUpdate, onDelete }: {
   const [editingRecord, setEditingRecord] = useState<BudgetRecord | null>(null)
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [openSwipeId, setOpenSwipeId] = useState<string | null>(null)
-  const touchStartY = useRef(0)
+  const touchStartY = useRef<number | null>(null)
   const today = new Date()
   const periodRecords = records.filter(record => {
     if (period === 'All Time') return true
@@ -803,7 +803,7 @@ function TransactionsPage({ records, onUpdate, onDelete }: {
       const date = new Date(gridStart)
       date.setDate(gridStart.getDate() + index)
       const key = dateKey(date)
-      const dayRecords = visibleRecords.filter(record => record.date === key)
+      const dayRecords = periodRecords.filter(record => record.date === key)
       const dayIncome = dayRecords.filter(record => record.recordType === 'income').reduce((sum, record) => sum + record.amount, 0)
       const dayExpense = dayRecords.filter(record => record.recordType === 'expense').reduce((sum, record) => sum + record.amount, 0)
       return { date, key, outside: date.getMonth() !== month, income: dayIncome, expense: dayExpense }
@@ -812,7 +812,7 @@ function TransactionsPage({ records, onUpdate, onDelete }: {
 
   const yearGrid = (year = today.getFullYear()) => Array.from({ length: 12 }, (_, month) => {
     const prefix = `${year}-${String(month + 1).padStart(2, '0')}`
-    const monthRecords = visibleRecords.filter(record => record.date.startsWith(prefix))
+    const monthRecords = periodRecords.filter(record => record.date.startsWith(prefix))
     return {
       month,
       income: monthRecords.filter(record => record.recordType === 'income').reduce((sum, record) => sum + record.amount, 0),
@@ -841,11 +841,25 @@ function TransactionsPage({ records, onUpdate, onDelete }: {
     return WalletCards
   }
 
-  return <div className="transactions-page" onTouchStart={event => { touchStartY.current = event.touches[0].clientY }} onTouchEnd={event => {
-    const distance = event.changedTouches[0].clientY - touchStartY.current
-    if (distance > 45) setCalendarOpen(false)
-    else if (distance < -45) setCalendarOpen(true)
-  }}>
+  function handleCalendarTouchStart(event: TouchEvent<HTMLDivElement>) {
+    touchStartY.current = event.touches[0]?.clientY ?? null
+  }
+
+  function handleCalendarTouchEnd(event: TouchEvent<HTMLDivElement>) {
+    const startY = touchStartY.current
+    touchStartY.current = null
+    const endY = event.changedTouches[0]?.clientY
+    if (startY === null || endY === undefined) return
+    const distance = endY - startY
+    if (distance > 45) {
+      setCalendarOpen(false)
+    } else if (distance < -45) {
+      setCalendarOpen(true)
+      window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }))
+    }
+  }
+
+  return <div className="transactions-page" onTouchStart={handleCalendarTouchStart} onTouchEnd={handleCalendarTouchEnd}>
     <div className="transactions-toolbar">
       <label className="budget-period-select">
         <select aria-label="Transaction period" value={period} onChange={event => {
