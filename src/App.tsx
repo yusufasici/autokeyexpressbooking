@@ -3,9 +3,10 @@ import {
   ArrowDownToLine, ArrowRight, BadgeDollarSign, Banknote, BarChart3, CalendarDays, Check,
   ChevronDown, ChevronLeft, ChevronRight, CircleSlash, Clock3, Download, FileText, Filter,
   HandCoins, KeyRound, LayoutDashboard, MapPin, Megaphone, MessageCircle, Navigation, Package,
-  Phone, Plus, Search, Settings, ShieldCheck, Truck, Utensils, WalletCards, X, Upload
+  Phone, Plus, Search, Settings, ShieldCheck, Trash2, Truck, Utensils, WalletCards, X, Upload
 } from 'lucide-react'
-import { getBudgetRecords, getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, saveBooking, saveBudgetRecord, saveCustomer, setLastBackupDate, updateBudgetRecord } from './db'
+import { parseBudgetWorkbook } from './budgetImport'
+import { deleteBudgetRecord, getBudgetRecords, getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, replaceBudgetRecords, saveBooking, saveBudgetRecord, saveCustomer, setLastBackupDate, updateBudgetRecord } from './db'
 import type { BackupData, Booking, BookingStatus, BudgetRecord, Customer, CustomerSource, ItemToolVendor, Page, ServiceType, TimeQualifier, ToolPickupRecord } from './types'
 import { SERVICES, SOURCES, STATUSES } from './types'
 import { VEHICLE_MAKES, VEHICLE_MODELS } from './vehicleCatalog'
@@ -197,6 +198,19 @@ export default function App() {
     return () => window.clearTimeout(timer)
   }, [toast])
 
+  async function uploadBudgetData(file?: File) {
+    if (!file) return
+    try {
+      const records = await parseBudgetWorkbook(file)
+      await replaceBudgetRecords(records)
+      setBudgetRecords(await getBudgetRecords())
+      setToast(`${records.length} budget records uploaded`)
+      setError('')
+    } catch (reason) {
+      setError(errorText(reason))
+    }
+  }
+
   const today = dateKey(new Date())
   const activeBookings = bookings.filter(item => item.status !== 'Cancelled')
   const todays = activeBookings.filter(item => item.date === today)
@@ -365,13 +379,6 @@ export default function App() {
     setLastBackup(savedAt)
     setToast('Backup exported')
   }
-  function exportCsv() {
-    const headers = ['Customer', 'Phone', 'Vehicle year', 'Make', 'Model', 'Service', 'Source', 'Item tool needed', 'Status', 'Date', 'Time', 'Address', 'Agreed price (CAD)', 'Notes']
-    const rows = bookings.map(item => [customerDisplayName(item.customerName), item.phone, item.year, item.make, item.model, item.service, item.source, item.itemToolNeeded ? item.itemToolVendor ?? 'Yes' : 'No', item.status, item.date, item.time, item.address, item.agreedPrice ?? '', item.notes])
-    const csv = [headers, ...rows].map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\r\n')
-    downloadFile(`autokey-express-bookings-${today}.csv`, csv, 'text/csv;charset=utf-8')
-    setToast('Bookings exported')
-  }
   async function importBackup(file?: File) {
     if (!file) return
     if (!window.confirm('Replace all current customers and bookings with this backup? This cannot be undone.')) return
@@ -427,8 +434,16 @@ export default function App() {
                 await updateBudgetRecord(record)
                 await reload()
                 setToast('Transaction updated')
+              }} onDelete={async id => {
+                try {
+                  await deleteBudgetRecord(id)
+                  setBudgetRecords(await getBudgetRecords())
+                  setToast('Transaction deleted')
+                } catch (reason) {
+                  setError(errorText(reason))
+                }
               }} />}
-              {page === 'More' && <MorePage lastBackup={lastBackup} onExport={exportBackup} onCsv={exportCsv} onImport={importBackup} onPage={setPage} />}
+              {page === 'More' && <MorePage lastBackup={lastBackup} onExport={exportBackup} onImport={importBackup} onUploadBudget={uploadBudgetData} onPage={setPage} />}
             </>
           )}
         </div>
@@ -743,7 +758,11 @@ function TransactionEditModal({ record, onClose, onUpdate }: {
   </div>
 }
 
-function TransactionsPage({ records, onUpdate }: { records: BudgetRecord[]; onUpdate: (record: BudgetRecord) => Promise<void> }) {
+function TransactionsPage({ records, onUpdate, onDelete }: {
+  records: BudgetRecord[]
+  onUpdate: (record: BudgetRecord) => Promise<void>
+  onDelete: (id: string) => Promise<void>
+}) {
   const [period, setPeriod] = useState<TransactionPeriod>('This Month')
   const [calendarOpen, setCalendarOpen] = useState(true)
   const [selectedDate, setSelectedDate] = useState('')
@@ -751,6 +770,7 @@ function TransactionsPage({ records, onUpdate }: { records: BudgetRecord[]; onUp
   const [selectedYear, setSelectedYear] = useState<string | null>(null)
   const [editingRecord, setEditingRecord] = useState<BudgetRecord | null>(null)
   const [summaryOpen, setSummaryOpen] = useState(false)
+  const [openSwipeId, setOpenSwipeId] = useState<string | null>(null)
   const touchStartY = useRef(0)
   const today = new Date()
   const periodRecords = records.filter(record => {
@@ -915,20 +935,21 @@ function TransactionsPage({ records, onUpdate }: { records: BudgetRecord[]; onUp
               const isIncome = record.recordType === 'income'
               const accountLogoFile = accountLogo(record.account)
               const AccountFallbackIcon = accountFallbackIcon(record.account)
-              return <button type="button" className="transactions-row" key={record.id} onClick={() => setEditingRecord(record)}>
-                <span className={`transactions-category-icon transaction-${record.category.toLowerCase().replace(/[^a-z]+/g, '-')}`}><Icon size={24} /></span>
-                <div className="transactions-row-main">
-                  <strong>{record.category}</strong>
-                  {record.subcategory && <span>{record.subcategory}</span>}
-                </div>
-                <div className={`transactions-row-amount ${isIncome ? 'income' : 'expense'}`}>
-                  <strong>{isIncome ? '+' : '-'}{money(record.amount)}</strong>
-                  <span>{record.time || '—'}
-                    {accountLogoFile ? <img className={`transaction-account-logo ${accountIconClass(record.account)}`} src={`${import.meta.env.BASE_URL}accounts/${accountLogoFile}`} alt={record.account} /> :
-                      <b className={`transaction-account-fallback ${accountIconClass(record.account)}`}><AccountFallbackIcon size={13} /></b>}
-                  </span>
-                </div>
-              </button>
+              return <TransactionListItem
+                key={record.id}
+                record={record}
+                Icon={Icon}
+                isIncome={isIncome}
+                accountLogoFile={accountLogoFile}
+                AccountFallbackIcon={AccountFallbackIcon}
+                actionsOpen={openSwipeId === record.id}
+                onActionsOpenChange={open => setOpenSwipeId(open ? record.id : null)}
+                onEdit={() => setEditingRecord(record)}
+                onDelete={async () => {
+                  setOpenSwipeId(null)
+                  await onDelete(record.id)
+                }}
+              />
             })}
           </section>
         })}
@@ -936,6 +957,58 @@ function TransactionsPage({ records, onUpdate }: { records: BudgetRecord[]; onUp
     </div>
     {editingRecord && <TransactionEditModal record={editingRecord} onClose={() => setEditingRecord(null)} onUpdate={onUpdate} />}
     {summaryOpen && <TransactionSummaryModal records={records} onClose={() => setSummaryOpen(false)} />}
+  </div>
+}
+
+function TransactionListItem({ record, Icon, isIncome, accountLogoFile, AccountFallbackIcon, actionsOpen, onActionsOpenChange, onEdit, onDelete }: {
+  record: BudgetRecord
+  Icon: typeof WalletCards
+  isIncome: boolean
+  accountLogoFile: string | null
+  AccountFallbackIcon: typeof Banknote
+  actionsOpen: boolean
+  onActionsOpenChange: (open: boolean) => void
+  onEdit: () => void
+  onDelete: () => Promise<void>
+}) {
+  const touchStartX = useRef<number | null>(null)
+  const suppressClick = useRef(false)
+
+  function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
+    touchStartX.current = event.changedTouches[0]?.clientX ?? null
+  }
+
+  function handleTouchEnd(event: TouchEvent<HTMLDivElement>) {
+    const startX = touchStartX.current
+    touchStartX.current = null
+    if (startX === null) return
+    const endX = event.changedTouches[0]?.clientX
+    if (endX === undefined || Math.abs(endX - startX) <= 40) return
+    suppressClick.current = true
+    onActionsOpenChange(endX < startX)
+    window.setTimeout(() => { suppressClick.current = false }, 300)
+  }
+
+  return <div className={`transaction-swipe-shell ${actionsOpen ? 'actions-open' : ''}`} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+    {actionsOpen && <button type="button" className="transaction-delete-action" aria-label="Delete transaction" onClick={() => void onDelete()}><Trash2 size={20} /><span>Delete</span></button>}
+    <button type="button" className="transactions-row" onClick={() => {
+      if (suppressClick.current) return
+      if (actionsOpen) onActionsOpenChange(false)
+      else onEdit()
+    }}>
+      <span className={`transactions-category-icon transaction-${record.category.toLowerCase().replace(/[^a-z]+/g, '-')}`}><Icon size={24} /></span>
+      <div className="transactions-row-main">
+        <strong>{record.category}</strong>
+        {record.subcategory && <span>{record.subcategory}</span>}
+      </div>
+      <div className={`transactions-row-amount ${isIncome ? 'income' : 'expense'}`}>
+        <strong>{isIncome ? '+' : '-'}{money(record.amount)}</strong>
+        <span>{record.time || '—'}
+          {accountLogoFile ? <img className={`transaction-account-logo ${accountIconClass(record.account)}`} src={`${import.meta.env.BASE_URL}accounts/${accountLogoFile}`} alt={record.account} /> :
+            <b className={`transaction-account-fallback ${accountIconClass(record.account)}`}><AccountFallbackIcon size={13} /></b>}
+        </span>
+      </div>
+    </button>
   </div>
 }
 
@@ -1590,7 +1663,7 @@ function ReportsPage({ bookings, revenue }: { bookings: Booking[]; revenue: (ite
   </div>
 }
 
-function MorePage({ lastBackup, onExport, onCsv, onImport, onPage }: { lastBackup: string; onExport: () => void; onCsv: () => void; onImport: (file?: File) => void; onPage: (page: Page) => void }) {
+function MorePage({ lastBackup, onExport, onImport, onUploadBudget, onPage }: { lastBackup: string; onExport: () => void; onImport: (file?: File) => void; onUploadBudget: (file?: File) => void; onPage: (page: Page) => void }) {
   const morePages: { name: 'Dashboard' | 'Calendar' | 'Reports' | 'Customers'; icon: typeof LayoutDashboard; description: string }[] = [
     { name: 'Dashboard', icon: LayoutDashboard, description: 'View today’s schedule and business overview.' },
     { name: 'Calendar', icon: CalendarDays, description: 'Review appointments by month, week, or day.' },
@@ -1601,15 +1674,16 @@ function MorePage({ lastBackup, onExport, onCsv, onImport, onPage }: { lastBacku
     <div className="page-heading"><div><p className="eyebrow">EXPLORE YOUR WORKSPACE</p><h1>More</h1><p className="muted">Open your dashboard tools and manage your local data.</p></div></div>
     <div className="settings-layout">
       <section className="panel settings-panel">
-        <div className="settings-heading"><div className="settings-icon"><ArrowDownToLine size={19} /></div><div><h2>Backup & restore</h2><p>Keep a safe copy of your customers and bookings.</p></div></div>
+        <div className="settings-heading"><div className="settings-icon"><ArrowDownToLine size={19} /></div><div><h2>Backup & Restore</h2><p>Keep a safe copy of your customers and bookings.</p></div></div>
         <div className="backup-meta"><span>Last backup</span><strong>{lastBackup ? new Date(lastBackup).toLocaleString('en-CA') : 'No backup created yet'}</strong></div>
         <div className="settings-actions">
           <button className="button primary" onClick={onExport}><Download size={17} /> Export JSON backup</button>
           <label className="button secondary file-button"><Upload size={17} /> Restore from backup<input type="file" accept="application/json,.json" onChange={event => { void onImport(event.target.files?.[0]); event.target.value = '' }} /></label>
         </div>
-        <div className="settings-divider" />
-        <div className="settings-heading compact"><div className="settings-icon muted-icon"><FileText size={18} /></div><div><h3>Bookings spreadsheet</h3><p>Export your bookings in a format you can open in spreadsheet apps.</p></div></div>
-        <button className="button secondary" onClick={onCsv}><Download size={16} /> Export bookings to CSV</button>
+      </section>
+      <section className="panel settings-panel budget-upload-panel">
+        <div className="settings-heading compact"><div className="settings-icon muted-icon"><FileText size={18} /></div><div><h3>Upload Budget Data</h3><p>Replace the app’s budget records with the Records sheet from your Budget workbook.</p></div></div>
+        <label className="button secondary file-button"><Upload size={17} /> Select Budget workbook<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event => { void onUploadBudget(event.target.files?.[0]); event.target.value = '' }} /></label>
       </section>
     </div>
     <div className="more-grid">

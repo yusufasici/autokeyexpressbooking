@@ -131,6 +131,30 @@ export async function updateBudgetRecord(record: BudgetRecord): Promise<void> {
   })
 }
 
+export async function deleteBudgetRecord(id: string): Promise<void> {
+  const db = await openDatabase()
+  const transaction = db.transaction(BUDGET_RECORD_STORE, 'readwrite')
+  transaction.objectStore(BUDGET_RECORD_STORE).delete(id)
+  await new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error ?? new Error('Unable to delete this transaction.'))
+    transaction.onabort = () => reject(transaction.error ?? new Error('The transaction deletion was cancelled.'))
+  })
+}
+
+export async function replaceBudgetRecords(records: BudgetRecord[]): Promise<void> {
+  const db = await openDatabase()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(BUDGET_RECORD_STORE, 'readwrite')
+    const store = transaction.objectStore(BUDGET_RECORD_STORE)
+    store.clear()
+    records.forEach(record => store.put(record))
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error ?? new Error('Unable to replace budget records.'))
+    transaction.onabort = () => reject(transaction.error ?? new Error('The budget record replacement was cancelled.'))
+  })
+}
+
 export async function saveBooking(booking: Booking, customer: Customer): Promise<void> {
   const db = await openDatabase()
   await new Promise<void>((resolve, reject) => {
