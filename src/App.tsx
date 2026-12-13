@@ -1,20 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type Ref, type TouchEvent } from 'react'
 import {
-  ArrowDownToLine, ArrowRight, BarChart3, CalendarDays, Check,
-  ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileText, Filter, LayoutDashboard,
-  MapPin, MessageCircle, Navigation, Package, Phone, Plus, Search, Settings, X, Upload
+  ArrowDownToLine, ArrowRight, BadgeDollarSign, Banknote, BarChart3, CalendarDays, Check,
+  ChevronDown, ChevronLeft, ChevronRight, CircleSlash, Clock3, Download, FileText, Filter,
+  HandCoins, KeyRound, LayoutDashboard, MapPin, Megaphone, MessageCircle, Navigation, Package,
+  Phone, Plus, Search, Settings, ShieldCheck, Truck, Utensils, WalletCards, X, Upload
 } from 'lucide-react'
-import { getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, saveBooking, saveCustomer, setLastBackupDate } from './db'
-import type { BackupData, Booking, BookingStatus, Customer, CustomerSource, ItemToolVendor, Page, ServiceType, TimeQualifier, ToolPickupRecord } from './types'
+import { getBudgetRecords, getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, saveBooking, saveBudgetRecord, saveCustomer, setLastBackupDate, updateBudgetRecord } from './db'
+import type { BackupData, Booking, BookingStatus, BudgetRecord, Customer, CustomerSource, ItemToolVendor, Page, ServiceType, TimeQualifier, ToolPickupRecord } from './types'
 import { SERVICES, SOURCES, STATUSES } from './types'
 import { VEHICLE_MAKES, VEHICLE_MODELS } from './vehicleCatalog'
 
 const navigation: { name: Page; icon: typeof LayoutDashboard }[] = [
-  { name: 'Dashboard', icon: LayoutDashboard },
-  { name: 'Calendar', icon: CalendarDays },
-  { name: 'Bookings', icon: FileText },
-  { name: 'Reports', icon: BarChart3 },
-  { name: 'Settings', icon: Settings }
+  { name: 'Bookings', icon: CalendarDays },
+  { name: 'Financials', icon: BarChart3 },
+  { name: 'Transactions', icon: FileText },
+  { name: 'More', icon: Settings }
 ]
 const statusActionIcons: Record<BookingStatus, typeof Plus> = {
   New: Plus,
@@ -155,10 +155,11 @@ function statusClass(status: BookingStatus): string {
 }
 
 export default function App() {
-  const [page, setPage] = useState<Page>('Dashboard')
+  const [page, setPage] = useState<Page>('Bookings')
   const [bookings, setBookings] = useState<Booking[]>([])
   const [toolPickups, setToolPickups] = useState<ToolPickupRecord[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
+  const [budgetRecords, setBudgetRecords] = useState<BudgetRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
@@ -177,10 +178,11 @@ export default function App() {
 
   const reload = async () => {
     try {
-      const data = await getRecords()
+      const [data, budgetData] = await Promise.all([getRecords(), getBudgetRecords()])
       setCustomers(data.customers.sort((a, b) => a.name.localeCompare(b.name)))
       setBookings(data.bookings.sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)))
       setToolPickups(data.toolPickups.sort((a, b) => `${a.appointmentDate} ${a.appointmentTime}`.localeCompare(`${b.appointmentDate} ${b.appointmentTime}`)))
+      setBudgetRecords(budgetData)
       setError('')
     } catch (reason) {
       setError(errorText(reason))
@@ -416,7 +418,17 @@ export default function App() {
               {page === 'Calendar' && <CalendarPage bookings={bookings} mode={calendarMode} setMode={setCalendarMode} date={calendarDate} setDate={setCalendarDate} onOpen={openEditBooking} onAdd={openNewBooking} />}
               {page === 'Customers' && <CustomersPage customers={customers} bookings={bookings} onAdd={() => { setError(''); setModal('customer') }} onOpen={setSelectedCustomer} />}
               {page === 'Reports' && <ReportsPage bookings={bookings} revenue={revenue} />}
-              {page === 'Settings' && <SettingsPage lastBackup={lastBackup} onExport={exportBackup} onCsv={exportCsv} onImport={importBackup} />}
+              {page === 'Financials' && <BudgetPage records={budgetRecords} onSave={async record => {
+                await saveBudgetRecord(record)
+                await reload()
+                setToast('Budget record saved')
+              }} />}
+              {page === 'Transactions' && <TransactionsPage records={budgetRecords} onUpdate={async record => {
+                await updateBudgetRecord(record)
+                await reload()
+                setToast('Transaction updated')
+              }} />}
+              {page === 'More' && <MorePage lastBackup={lastBackup} onExport={exportBackup} onCsv={exportCsv} onImport={importBackup} onPage={setPage} />}
             </>
           )}
         </div>
@@ -444,6 +456,548 @@ function downloadFile(filename: string, data: string, type: string) {
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return <div className={`brand ${compact ? 'brand-compact' : ''}`}><img className="brand-logo" src={`${import.meta.env.BASE_URL}brand/wordmark.png`} alt="AutoKey Express" /></div>
+}
+
+const BUDGET_SUBCATEGORIES: Record<string, string[]> = {
+  'Additional Key + Tools': ['Tool License', 'Code', 'Tools', 'Key'],
+  'Futurprenuer Payments': [],
+  Transport: ['Van Insurance', '407', 'Gas', 'Maintenance'],
+  Marketing: ['Google Ads', 'Meta Ads', 'Flyer', 'Events'],
+  'Food & Drink': ['Tim Hortons'],
+  'Car & Business Insurance': [],
+  'Job Income': ['Europeans', 'House Locked Out', 'Car Locked Out']
+}
+const BUDGET_ACCOUNT_GROUPS = [
+  { label: 'Debit', accounts: ['Square', 'Cash', 'TD Bank', 'RBC - Debit'] },
+  { label: 'Credit', accounts: ['Clover', 'RBC - Credit'] },
+  { label: 'Other', accounts: ['N/A'] }
+]
+
+function accountLogo(account: string): string | null {
+  if (account === 'Square') return 'square.ico'
+  if (account === 'TD Bank') return 'td-bank.ico'
+  if (account.startsWith('RBC')) return 'rbc.ico'
+  if (account === 'Clover') return 'clover.png'
+  return null
+}
+
+function accountFallbackIcon(account: string) {
+  if (account === 'Cash') return Banknote
+  return CircleSlash
+}
+
+function accountIconClass(account: string) {
+  if (account === 'Square') return 'account-square'
+  if (account === 'Cash') return 'account-cash'
+  if (account === 'TD Bank') return 'account-td-bank'
+  if (account.startsWith('RBC')) return 'account-rbc'
+  if (account === 'Clover') return 'account-clover'
+  return 'account-na'
+}
+
+function BudgetEntryModal({ category, onClose, onSave }: {
+  category: string
+  onClose: () => void
+  onSave: (record: Omit<BudgetRecord, 'id'>) => Promise<void>
+}) {
+  const [amountText, setAmountText] = useState('0')
+  const [subcategory, setSubcategory] = useState('')
+  const [account, setAccount] = useState('')
+  const [accountPickerOpen, setAccountPickerOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const subcategories = BUDGET_SUBCATEGORIES[category] ?? []
+  const amount = Number(amountText)
+
+  function appendDigit(digit: string) {
+    setAmountText(current => {
+      const [, decimals] = current.split('.')
+      if (decimals !== undefined && decimals.length >= 2) return current
+      if (current === '0') return digit
+      if (current.length >= 10) return current
+      return `${current}${digit}`
+    })
+  }
+
+  function appendDecimal() {
+    setAmountText(current => current.includes('.') ? current : `${current}.`)
+  }
+
+  function backspace() {
+    setAmountText(current => current.length <= 1 ? '0' : current.slice(0, -1))
+  }
+
+  async function save() {
+    if (!amount || amount < 0) {
+      setError('Enter an amount greater than zero.')
+      return
+    }
+    if (!account) {
+      setError('Select an account.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      await onSave({
+        date: dateKey(new Date()),
+        time: new Date().toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }),
+        recordType: category === 'Job Income' ? 'income' : 'expense',
+        category,
+        subcategory,
+        account,
+        amount,
+        note: ''
+      })
+      onClose()
+    } catch (reason) {
+      setError(errorText(reason))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const keypadKeys = ['7', '8', '9', 'back', '4', '5', '6', 'clear', '1', '2', '3', '', 'CAD', '0', '.', 'save']
+  return <div className="budget-entry-overlay" role="dialog" aria-modal="true" aria-label={`${category} record`}>
+    <div className="budget-entry-screen">
+      <header className="budget-entry-header">
+        <button type="button" aria-label="Close" onClick={onClose}><X size={23} /></button>
+        <strong>{category}</strong>
+        <span />
+      </header>
+      <div className="budget-entry-main">
+        <div className="budget-entry-amount">{money(amount)}</div>
+        {subcategories.length > 0 && <div className="budget-entry-subcategories" aria-label="Subcategory">
+          <button type="button" className={!subcategory ? 'selected' : ''} onClick={() => setSubcategory('')}>None</button>
+          {subcategories.map(item => <button key={item} type="button" className={subcategory === item ? 'selected' : ''} onClick={() => setSubcategory(item)}>{item}</button>)}
+        </div>}
+        <button type="button" className="budget-entry-account" onClick={() => setAccountPickerOpen(true)}>
+          <span>Account</span><strong>{account || 'Select account'}</strong><ChevronDown size={17} />
+        </button>
+        {error && <div className="budget-entry-error" role="alert">{error}</div>}
+      </div>
+      <div className="budget-keypad">
+        {keypadKeys.map(key => {
+          if (!key) return <span key="blank" />
+          if (key === 'back') return <button key={key} type="button" aria-label="Backspace" onClick={backspace}><X size={22} /></button>
+          if (key === 'clear') return <button key={key} type="button" aria-label="Clear" onClick={() => setAmountText('0')}>C</button>
+          if (key === 'CAD') return <button key={key} type="button" className="budget-keypad-currency" disabled>CAD</button>
+          if (key === 'save') return <button key={key} type="button" className="budget-keypad-save" aria-label="Save record" disabled={saving} onClick={() => void save()}><Check size={25} /></button>
+          if (key === '.') return <button key={key} type="button" onClick={appendDecimal}>.</button>
+          return <button key={key} type="button" onClick={() => appendDigit(key)}>{key}</button>
+        })}
+      </div>
+    </div>
+    {accountPickerOpen && <div className="budget-account-backdrop" onClick={() => setAccountPickerOpen(false)}>
+      <section className="budget-account-sheet" role="dialog" aria-modal="true" aria-label="Select account" onClick={event => event.stopPropagation()}>
+        <div className="budget-account-sheet-header"><strong>Account</strong><button type="button" aria-label="Close account picker" onClick={() => setAccountPickerOpen(false)}><X size={20} /></button></div>
+        {BUDGET_ACCOUNT_GROUPS.map(group => <div className="budget-account-group" key={group.label}>
+          <h3>{group.label}</h3>
+          <div>{group.accounts.map(item => {
+            const logo = accountLogo(item)
+            const Icon = accountFallbackIcon(item)
+            return <button type="button" key={item} className={account === item ? 'selected' : ''} onClick={() => { setAccount(item); setAccountPickerOpen(false) }}>
+              {logo ? <img className={`budget-account-logo ${accountIconClass(item)}`} src={`${import.meta.env.BASE_URL}accounts/${logo}`} alt="" /> :
+                <span className={`budget-account-icon ${accountIconClass(item)}`}><Icon size={21} /></span>}
+              <span>{item}</span><Check size={18} />
+            </button>
+          })}</div>
+        </div>)}
+      </section>
+    </div>}
+  </div>
+}
+
+function BudgetPage({ records, onSave }: { records: BudgetRecord[]; onSave: (record: Omit<BudgetRecord, 'id'>) => Promise<void> }) {
+  const [period, setPeriod] = useState<'This Week' | 'This Month' | 'This Year' | 'All Time'>('This Month')
+  const [selectedCategory, setSelectedCategory] = useState('')
+  const today = new Date()
+  const weekStart = new Date(today)
+  weekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7))
+  const periodRecords = records.filter(record => {
+    if (period === 'All Time') return true
+    if (period === 'This Year') return record.date.startsWith(String(today.getFullYear()))
+    if (period === 'This Month') return record.date.startsWith(dateKey(today).slice(0, 7))
+    return record.date >= dateKey(weekStart) && record.date <= dateKey(today)
+  })
+  const categoryTotal = (category: string, recordType: 'income' | 'expense' = 'expense') => periodRecords
+    .filter(record => record.recordType === recordType && record.category === category)
+    .reduce((sum, record) => sum + record.amount, 0)
+  const expenseTotal = periodRecords
+    .filter(record => record.recordType === 'expense')
+    .reduce((sum, record) => sum + record.amount, 0)
+  const incomeTotal = periodRecords
+    .filter(record => record.recordType === 'income')
+    .reduce((sum, record) => sum + record.amount, 0)
+  const expenseCards: { label: string; amount: number; icon: typeof KeyRound; tone: string }[] = [
+    { label: 'Additional Key + Tools', amount: categoryTotal('Additional Key + Tools'), icon: KeyRound, tone: 'key-tools' },
+    { label: 'Futurprenuer Payments', amount: categoryTotal('Futurprenuer Payments'), icon: BadgeDollarSign, tone: 'futurprenuer' },
+    { label: 'Transport', amount: categoryTotal('Transport'), icon: Truck, tone: 'transport' },
+    { label: 'Marketing', amount: categoryTotal('Marketing'), icon: Megaphone, tone: 'marketing' },
+    { label: 'Food & Drink', amount: categoryTotal('Food & Drink'), icon: Utensils, tone: 'food' },
+    { label: 'Car & Business Insurance', amount: categoryTotal('Car & Business Insurance'), icon: ShieldCheck, tone: 'insurance' }
+  ]
+  const incomeCards: { label: string; amount: number; icon: typeof KeyRound; tone: string }[] = [
+    { label: 'Job Income', amount: categoryTotal('Job Income', 'income'), icon: HandCoins, tone: 'job-income' }
+  ]
+
+  const categoryGrid = (cards: typeof expenseCards, income = false) => (
+    <div className={`budget-grid${income ? ' budget-income-grid' : ''}`}>
+      {cards.map(({ label, amount, icon: Icon, tone }) => (
+        <button key={label} className={`budget-card budget-${tone}`} type="button" onClick={() => setSelectedCategory(label)}>
+          <span className="budget-card-label">{label}</span>
+          <span className="budget-card-icon"><Icon size={25} strokeWidth={2.2} /></span>
+          <strong>{money(amount)}</strong>
+        </button>
+      ))}
+    </div>
+  )
+
+  return <div className="budget-page">
+    <div className="budget-toolbar">
+      <div className="budget-period">
+        <label className="budget-period-select">
+          <select aria-label="Budget period" value={period} onChange={event => setPeriod(event.target.value as typeof period)}>
+            <option>This Week</option>
+            <option>This Month</option>
+            <option>This Year</option>
+            <option>All Time</option>
+          </select>
+          <ChevronDown size={16} />
+        </label>
+      </div>
+    </div>
+    <div className="budget-total"><span>Expense</span><strong>{money(expenseTotal)}</strong></div>
+    {categoryGrid(expenseCards)}
+    <div className="budget-total budget-income-total"><span>Income</span><strong>{money(incomeTotal)}</strong></div>
+    {categoryGrid(incomeCards, true)}
+    {selectedCategory && <BudgetEntryModal category={selectedCategory} onClose={() => setSelectedCategory('')} onSave={onSave} />}
+  </div>
+}
+
+type TransactionPeriod = 'This Month' | 'This Year' | 'All Time'
+
+function TransactionEditModal({ record, onClose, onUpdate }: {
+  record: BudgetRecord
+  onClose: () => void
+  onUpdate: (record: BudgetRecord) => Promise<void>
+}) {
+  const [draft, setDraft] = useState(record)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const subcategories = BUDGET_SUBCATEGORIES[draft.category] ?? []
+  const categories = Object.keys(BUDGET_SUBCATEGORIES)
+  const accounts = BUDGET_ACCOUNT_GROUPS.flatMap(group => group.accounts)
+
+  async function save() {
+    if (!draft.amount || draft.amount <= 0) {
+      setError('Enter an amount greater than zero.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      await onUpdate(draft)
+      onClose()
+    } catch (reason) {
+      setError(errorText(reason))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <div className="transaction-edit-overlay" role="dialog" aria-modal="true" aria-label="Edit transaction">
+    <div className="transaction-edit-screen">
+      <header className="transaction-edit-header">
+        <button type="button" aria-label="Close" onClick={onClose}><X size={24} /></button>
+        <strong>Transactions</strong>
+        <button type="button" className="transaction-save" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</button>
+      </header>
+      <div className="transaction-edit-amount">
+        <span>$</span>
+        <input aria-label="Amount" inputMode="decimal" value={draft.amount} onChange={event => setDraft({ ...draft, amount: Number(event.target.value) || 0 })} />
+      </div>
+      <div className="transaction-edit-fields">
+        <label><span>Type</span><select value={draft.recordType} onChange={event => setDraft({ ...draft, recordType: event.target.value as BudgetRecord['recordType'] })}>
+          <option value="income">Income</option>
+          <option value="expense">Expense</option>
+        </select></label>
+        <label><span>Category</span><select value={draft.category} onChange={event => setDraft({ ...draft, category: event.target.value, subcategory: '' })}>
+          {categories.map(category => <option key={category}>{category}</option>)}
+        </select></label>
+        <label><span>Subcategory</span><select value={draft.subcategory} onChange={event => setDraft({ ...draft, subcategory: event.target.value })}>
+          <option value="">None</option>
+          {subcategories.map(subcategory => <option key={subcategory}>{subcategory}</option>)}
+        </select></label>
+        <label><span>Account</span><select value={draft.account} onChange={event => setDraft({ ...draft, account: event.target.value })}>
+          {accounts.map(account => <option key={account}>{account}</option>)}
+        </select></label>
+        <label><span>Time</span><input type="datetime-local" value={`${draft.date}T${draft.time ? draft.time.replace(/ (AM|PM)/, '') : '12:00'}`} onChange={event => {
+          const [date, time] = event.target.value.split('T')
+          setDraft({ ...draft, date, time })
+        }} /></label>
+        <label className="transaction-edit-note"><span>Note</span><textarea value={draft.note} placeholder="Note…" onChange={event => setDraft({ ...draft, note: event.target.value })} /></label>
+        {error && <div className="transaction-edit-error" role="alert">{error}</div>}
+      </div>
+    </div>
+  </div>
+}
+
+function TransactionsPage({ records, onUpdate }: { records: BudgetRecord[]; onUpdate: (record: BudgetRecord) => Promise<void> }) {
+  const [period, setPeriod] = useState<TransactionPeriod>('This Month')
+  const [calendarOpen, setCalendarOpen] = useState(true)
+  const [selectedDate, setSelectedDate] = useState('')
+  const [selectedMonth, setSelectedMonth] = useState<string | null>(null)
+  const [selectedYear, setSelectedYear] = useState<string | null>(null)
+  const [editingRecord, setEditingRecord] = useState<BudgetRecord | null>(null)
+  const [summaryOpen, setSummaryOpen] = useState(false)
+  const touchStartY = useRef(0)
+  const today = new Date()
+  const periodRecords = records.filter(record => {
+    if (period === 'All Time') return true
+    if (period === 'This Year') return record.date.startsWith(String(today.getFullYear()))
+    if (period === 'This Month') return record.date.startsWith(dateKey(today).slice(0, 7))
+  })
+  const visibleRecords = periodRecords.filter(record => {
+    if (selectedDate) return record.date === selectedDate
+    if (selectedMonth !== null) return record.date.startsWith(selectedMonth)
+    if (selectedYear !== null) return record.date.startsWith(selectedYear)
+    return true
+  })
+  const income = visibleRecords.filter(record => record.recordType === 'income').reduce((sum, record) => sum + record.amount, 0)
+  const expense = visibleRecords.filter(record => record.recordType === 'expense').reduce((sum, record) => sum + record.amount, 0)
+  const sortedRecords = [...visibleRecords].sort((a, b) => `${b.date} ${b.time ?? ''}`.localeCompare(`${a.date} ${a.time ?? ''}`))
+  const groups = sortedRecords.reduce<Map<string, BudgetRecord[]>>((map, record) => {
+    const group = map.get(record.date) ?? []
+    group.push(record)
+    map.set(record.date, group)
+    return map
+  }, new Map())
+
+  const monthGrid = () => {
+    const year = today.getFullYear()
+    const month = today.getMonth()
+    const first = new Date(year, month, 1)
+    const gridStart = new Date(year, month, 1 - ((first.getDay() + 6) % 7))
+    return Array.from({ length: 42 }, (_, index) => {
+      const date = new Date(gridStart)
+      date.setDate(gridStart.getDate() + index)
+      const key = dateKey(date)
+      const dayRecords = visibleRecords.filter(record => record.date === key)
+      const dayIncome = dayRecords.filter(record => record.recordType === 'income').reduce((sum, record) => sum + record.amount, 0)
+      const dayExpense = dayRecords.filter(record => record.recordType === 'expense').reduce((sum, record) => sum + record.amount, 0)
+      return { date, key, outside: date.getMonth() !== month, income: dayIncome, expense: dayExpense }
+    })
+  }
+
+  const yearGrid = (year = today.getFullYear()) => Array.from({ length: 12 }, (_, month) => {
+    const prefix = `${year}-${String(month + 1).padStart(2, '0')}`
+    const monthRecords = visibleRecords.filter(record => record.date.startsWith(prefix))
+    return {
+      month,
+      income: monthRecords.filter(record => record.recordType === 'income').reduce((sum, record) => sum + record.amount, 0),
+      expense: monthRecords.filter(record => record.recordType === 'expense').reduce((sum, record) => sum + record.amount, 0)
+    }
+  })
+
+  const allTimeYears = [...new Set(records.map(record => record.date.slice(0, 4)))].sort((a, b) => b.localeCompare(a))
+  const allTimeYearTotals = allTimeYears.map(year => {
+    const yearRecords = records.filter(record => record.date.startsWith(year))
+    return {
+      year,
+      income: yearRecords.filter(record => record.recordType === 'income').reduce((sum, record) => sum + record.amount, 0),
+      expense: yearRecords.filter(record => record.recordType === 'expense').reduce((sum, record) => sum + record.amount, 0)
+    }
+  })
+
+  const transactionIcon = (category: string) => {
+    if (category === 'Transport') return Truck
+    if (category === 'Marketing') return Megaphone
+    if (category === 'Food & Drink') return Utensils
+    if (category === 'Additional Key + Tools') return KeyRound
+    if (category === 'Futurprenuer Payments') return BadgeDollarSign
+    if (category === 'Car & Business Insurance') return ShieldCheck
+    if (category === 'Job Income') return HandCoins
+    return WalletCards
+  }
+
+  return <div className="transactions-page" onTouchStart={event => { touchStartY.current = event.touches[0].clientY }} onTouchEnd={event => {
+    const distance = event.changedTouches[0].clientY - touchStartY.current
+    if (distance > 45) setCalendarOpen(false)
+    else if (distance < -45) setCalendarOpen(true)
+  }}>
+    <div className="transactions-toolbar">
+      <label className="budget-period-select">
+        <select aria-label="Transaction period" value={period} onChange={event => {
+          setPeriod(event.target.value as TransactionPeriod)
+          setSelectedDate('')
+          setSelectedMonth(null)
+          setSelectedYear(null)
+        }}>
+          <option>This Month</option>
+          <option>This Year</option>
+          <option>All Time</option>
+        </select>
+        <ChevronDown size={16} />
+      </label>
+    </div>
+    {calendarOpen ? (
+      <div className="transactions-stats">
+        {period === 'This Month' ? (
+          <>
+            <div className="transactions-calendar-head">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <span key={day}>{day}</span>)}</div>
+            <div className="transactions-calendar-grid">
+              {monthGrid().map(day => <button type="button" key={day.key} className={`${day.outside ? 'outside' : ''} ${day.key === dateKey(today) ? 'today' : ''} ${selectedDate === day.key ? 'selected' : ''}`} onClick={() => setSelectedDate(selectedDate === day.key ? '' : day.key)}>
+                <strong>{day.date.getDate()}</strong>
+                {day.income > 0 && <span className="income">{money(day.income)}</span>}
+                {day.expense > 0 && <span className="expense">{money(day.expense)}</span>}
+              </button>)}
+            </div>
+          </>
+        ) : period === 'This Year' ? (
+          <div className="transactions-year-grid">
+            {yearGrid().map(item => {
+              const prefix = `${today.getFullYear()}-${String(item.month + 1).padStart(2, '0')}`
+              return <button type="button" key={item.month} className={`${item.month === today.getMonth() ? 'today' : ''} ${selectedMonth === prefix ? 'selected' : ''}`} onClick={() => setSelectedMonth(selectedMonth === prefix ? null : prefix)}>
+              <strong>{item.month + 1}</strong>
+              <span className="income">{money(item.income)}</span>
+              <span className="expense">{money(item.expense)}</span>
+            </button>
+            })}
+          </div>
+        ) : selectedYear ? (
+          <div>
+            <button type="button" className="transactions-all-years" onClick={() => {
+              setSelectedYear(null)
+              setSelectedMonth(null)
+            }}>All Years</button>
+            <div className="transactions-year-grid">
+              {yearGrid(Number(selectedYear)).map(item => {
+                const prefix = `${selectedYear}-${String(item.month + 1).padStart(2, '0')}`
+                return <button type="button" key={item.month} className={`${selectedMonth === prefix ? 'selected' : ''}`} onClick={() => setSelectedMonth(selectedMonth === prefix ? null : prefix)}>
+                  <strong>{item.month + 1}</strong>
+                  <span className="income">{money(item.income)}</span>
+                  <span className="expense">{money(item.expense)}</span>
+                </button>
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="transactions-year-grid transactions-all-time-grid">
+            {allTimeYearTotals.map(item => <button type="button" key={item.year} className={selectedYear === item.year ? 'selected' : ''} onClick={() => {
+              setSelectedYear(item.year)
+              setSelectedMonth(null)
+            }}>
+              <strong>{item.year}</strong>
+              <span className="income">{money(item.income)}</span>
+              <span className="expense">{money(item.expense)}</span>
+            </button>)}
+          </div>
+        )}
+      </div>
+    ) : null}
+    <button type="button" className="transactions-summary" aria-label="Open transaction summary" onClick={() => setSummaryOpen(true)}>
+      <div><span>Income</span><strong>{money(income)}</strong></div>
+      <div><span>Expense</span><strong>{money(expense)}</strong></div>
+      <div><span>Balance</span><strong>{money(income - expense)}</strong></div>
+    </button>
+    <div className="transactions-records">
+        {[...groups.entries()].map(([date, items]) => {
+          const dayIncome = items.filter(item => item.recordType === 'income').reduce((sum, item) => sum + item.amount, 0)
+          const dayExpense = items.filter(item => item.recordType === 'expense').reduce((sum, item) => sum + item.amount, 0)
+          return <section className="transactions-day" key={date}>
+            <div className="transactions-day-heading">
+              <strong>{formatDate(date, { weekday: 'short', month: 'short', day: 'numeric' })}</strong>
+              <span><b>IN</b> {money(dayIncome)} <b>OUT</b> {money(dayExpense)}</span>
+            </div>
+            {items.map(record => {
+              const Icon = transactionIcon(record.category)
+              const isIncome = record.recordType === 'income'
+              const accountLogoFile = accountLogo(record.account)
+              const AccountFallbackIcon = accountFallbackIcon(record.account)
+              return <button type="button" className="transactions-row" key={record.id} onClick={() => setEditingRecord(record)}>
+                <span className={`transactions-category-icon transaction-${record.category.toLowerCase().replace(/[^a-z]+/g, '-')}`}><Icon size={24} /></span>
+                <div className="transactions-row-main">
+                  <strong>{record.category}</strong>
+                  {record.subcategory && <span>{record.subcategory}</span>}
+                </div>
+                <div className={`transactions-row-amount ${isIncome ? 'income' : 'expense'}`}>
+                  <strong>{isIncome ? '+' : '-'}{money(record.amount)}</strong>
+                  <span>{record.time || '—'}
+                    {accountLogoFile ? <img className={`transaction-account-logo ${accountIconClass(record.account)}`} src={`${import.meta.env.BASE_URL}accounts/${accountLogoFile}`} alt={record.account} /> :
+                      <b className={`transaction-account-fallback ${accountIconClass(record.account)}`}><AccountFallbackIcon size={13} /></b>}
+                  </span>
+                </div>
+              </button>
+            })}
+          </section>
+        })}
+        {!visibleRecords.length && <div className="transactions-empty">No transactions for this period.</div>}
+    </div>
+    {editingRecord && <TransactionEditModal record={editingRecord} onClose={() => setEditingRecord(null)} onUpdate={onUpdate} />}
+    {summaryOpen && <TransactionSummaryModal records={records} onClose={() => setSummaryOpen(false)} />}
+  </div>
+}
+
+function TransactionSummaryModal({ records, onClose }: {
+  records: BudgetRecord[]
+  onClose: () => void
+}) {
+  const [year, setYear] = useState(String(new Date().getFullYear()))
+  const years = [...new Set(records.map(record => record.date.slice(0, 4)))].sort((a, b) => b.localeCompare(a))
+  const selectedYear = year
+  const yearRecords = records.filter(record => record.date.startsWith(selectedYear))
+  const yearIncome = yearRecords.filter(record => record.recordType === 'income').reduce((sum, record) => sum + record.amount, 0)
+  const yearExpense = yearRecords.filter(record => record.recordType === 'expense').reduce((sum, record) => sum + record.amount, 0)
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const currentMonth = new Date().getMonth()
+  const rows = Array.from({ length: currentMonth + 1 }, (_, index) => currentMonth - index).map(month => {
+    const name = monthNames[month]
+    const prefix = `${selectedYear}-${String(month + 1).padStart(2, '0')}`
+    const monthRecords = records.filter(record => record.date.startsWith(prefix))
+    return {
+      name,
+      income: monthRecords.filter(record => record.recordType === 'income').reduce((sum, record) => sum + record.amount, 0),
+      expense: monthRecords.filter(record => record.recordType === 'expense').reduce((sum, record) => sum + record.amount, 0)
+    }
+  })
+  const averageIncome = rows.reduce((sum, row) => sum + row.income, 0) / rows.length
+  const averageExpense = rows.reduce((sum, row) => sum + row.expense, 0) / rows.length
+
+  return <div className="transaction-summary-overlay" role="dialog" aria-modal="true" aria-label="Transaction summary">
+    <div className="transaction-summary-screen">
+      <header className="transaction-summary-header">
+        <button type="button" aria-label="Close" onClick={onClose}><X size={24} /></button>
+        <span className="transaction-summary-title">Monthly Summary</span>
+        <label>
+          <select aria-label="Summary year" value={selectedYear} onChange={event => setYear(event.target.value)}>
+            {years.map(item => <option key={item}>{item}</option>)}
+          </select>
+          <ChevronDown size={15} />
+        </label>
+      </header>
+      <div className="transaction-summary-card">
+        <span>Balance</span>
+        <strong>{money(yearIncome - yearExpense)}</strong>
+        <div><span><b>+</b> {money(yearIncome)}</span><span><b>-</b> {money(yearExpense)}</span></div>
+      </div>
+      <div className="transaction-summary-table">
+        <div className="transaction-summary-table-head"><strong>Month</strong><strong>Income</strong><strong>Expense</strong><strong>Balance</strong></div>
+        {rows.map(row => <div key={row.name}>
+          <strong>{row.name}</strong>
+          <span>{money(row.income)}</span>
+          <span>{money(row.expense)}</span>
+          <b>{money(row.income - row.expense)}</b>
+        </div>)}
+        <div className="transaction-summary-average">
+          <strong>Average</strong>
+          <span>{money(averageIncome)}</span>
+          <span>{money(averageExpense)}</span>
+          <b>{money(averageIncome - averageExpense)}</b>
+        </div>
+      </div>
+    </div>
+  </div>
 }
 
 function Dashboard({ bookings, today, todays, upcoming, completed, revenue, onAdd, onOpen, onPage }: {
@@ -1036,9 +1590,15 @@ function ReportsPage({ bookings, revenue }: { bookings: Booking[]; revenue: (ite
   </div>
 }
 
-function SettingsPage({ lastBackup, onExport, onCsv, onImport }: { lastBackup: string; onExport: () => void; onCsv: () => void; onImport: (file?: File) => void }) {
+function MorePage({ lastBackup, onExport, onCsv, onImport, onPage }: { lastBackup: string; onExport: () => void; onCsv: () => void; onImport: (file?: File) => void; onPage: (page: Page) => void }) {
+  const morePages: { name: 'Dashboard' | 'Calendar' | 'Reports' | 'Customers'; icon: typeof LayoutDashboard; description: string }[] = [
+    { name: 'Dashboard', icon: LayoutDashboard, description: 'View today’s schedule and business overview.' },
+    { name: 'Calendar', icon: CalendarDays, description: 'Review appointments by month, week, or day.' },
+    { name: 'Reports', icon: BarChart3, description: 'See revenue, services, and booking totals.' },
+    { name: 'Customers', icon: Phone, description: 'Manage customer profiles and contact details.' }
+  ]
   return <div>
-    <div className="page-heading"><div><p className="eyebrow">YOUR DATA, YOUR DEVICE</p><h1>Settings</h1><p className="muted">Manage your local data and application preferences.</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">EXPLORE YOUR WORKSPACE</p><h1>More</h1><p className="muted">Open your dashboard tools and manage your local data.</p></div></div>
     <div className="settings-layout">
       <section className="panel settings-panel">
         <div className="settings-heading"><div className="settings-icon"><ArrowDownToLine size={19} /></div><div><h2>Backup & restore</h2><p>Keep a safe copy of your customers and bookings.</p></div></div>
@@ -1051,6 +1611,15 @@ function SettingsPage({ lastBackup, onExport, onCsv, onImport }: { lastBackup: s
         <div className="settings-heading compact"><div className="settings-icon muted-icon"><FileText size={18} /></div><div><h3>Bookings spreadsheet</h3><p>Export your bookings in a format you can open in spreadsheet apps.</p></div></div>
         <button className="button secondary" onClick={onCsv}><Download size={16} /> Export bookings to CSV</button>
       </section>
+    </div>
+    <div className="more-grid">
+      {morePages.map(({ name, icon: Icon, description }) => (
+        <button key={name} className="more-link" onClick={() => onPage(name)}>
+          <span className="more-link-icon"><Icon size={20} /></span>
+          <span><strong>{name}</strong><small>{description}</small></span>
+          <ArrowRight size={18} />
+        </button>
+      ))}
     </div>
   </div>
 }

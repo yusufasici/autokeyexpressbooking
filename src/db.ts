@@ -1,11 +1,12 @@
-import type { BackupData, Booking, Customer, ToolPickupRecord } from './types'
+import type { BackupData, Booking, BudgetRecord, Customer, ToolPickupRecord } from './types'
 
 const DB_NAME = 'autokey-express'
-const DB_VERSION = 3
+const DB_VERSION = 5
 const CUSTOMER_STORE = 'customers'
 const BOOKING_STORE = 'bookings'
 const TOOL_PICKUP_STORE = 'toolPickups'
 const SETTINGS_STORE = 'settings'
+const BUDGET_RECORD_STORE = 'budgetRecords'
 
 let databasePromise: Promise<IDBDatabase> | undefined
 
@@ -59,6 +60,11 @@ function openDatabase(): Promise<IDBDatabase> {
         }
       }
       if (!db.objectStoreNames.contains(SETTINGS_STORE)) db.createObjectStore(SETTINGS_STORE)
+      if (!db.objectStoreNames.contains(BUDGET_RECORD_STORE)) {
+        db.createObjectStore(BUDGET_RECORD_STORE, { keyPath: 'id' })
+      } else {
+        request.transaction!.objectStore(BUDGET_RECORD_STORE).clear()
+      }
     }
     request.onsuccess = () => {
       request.result.onversionchange = () => request.result.close()
@@ -96,6 +102,33 @@ export async function getRecords(): Promise<{ customers: Customer[]; bookings: B
     getAll<ToolPickupRecord>(TOOL_PICKUP_STORE)
   ])
   return { customers, bookings, toolPickups }
+}
+
+export async function getBudgetRecords(): Promise<BudgetRecord[]> {
+  const db = await openDatabase()
+  return requestResult<BudgetRecord[]>(db.transaction(BUDGET_RECORD_STORE, 'readonly').objectStore(BUDGET_RECORD_STORE).getAll())
+}
+
+export async function saveBudgetRecord(record: Omit<BudgetRecord, 'id'>): Promise<void> {
+  const db = await openDatabase()
+  const transaction = db.transaction(BUDGET_RECORD_STORE, 'readwrite')
+  transaction.objectStore(BUDGET_RECORD_STORE).put({ ...record, id: newId() })
+  await new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error ?? new Error('Unable to save this budget record.'))
+    transaction.onabort = () => reject(transaction.error ?? new Error('The budget record save was cancelled.'))
+  })
+}
+
+export async function updateBudgetRecord(record: BudgetRecord): Promise<void> {
+  const db = await openDatabase()
+  const transaction = db.transaction(BUDGET_RECORD_STORE, 'readwrite')
+  transaction.objectStore(BUDGET_RECORD_STORE).put(record)
+  await new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error ?? new Error('Unable to update this budget record.'))
+    transaction.onabort = () => reject(transaction.error ?? new Error('The budget record update was cancelled.'))
+  })
 }
 
 export async function saveBooking(booking: Booking, customer: Customer): Promise<void> {

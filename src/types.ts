@@ -63,6 +63,18 @@ export interface Customer {
   updatedAt: string
 }
 
+export interface BudgetRecord {
+  id: string
+  date: string
+  time?: string
+  recordType: 'income' | 'expense' | 'refund'
+  category: string
+  subcategory: string
+  account: string
+  amount: number
+  note: string
+}
+
 export interface BackupData {
   version: 1
   exportedAt: string
@@ -70,4 +82,4 @@ export interface BackupData {
   bookings: Booking[]
 }
 
-export type Page = 'Dashboard' | 'Calendar' | 'Bookings' | 'Customers' | 'Reports' | 'Settings'
+export type Page = 'Dashboard' | 'Calendar' | 'Bookings' | 'Customers' | 'Reports' | 'Financials' | 'Transactions' | 'More'
