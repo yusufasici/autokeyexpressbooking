@@ -586,7 +586,7 @@ const BUDGET_ACCOUNT_GROUPS = [
 function accountLogo(account: string): string | null {
   if (account === 'Square') return 'square.ico'
   if (account === 'TD Bank') return 'td-bank.ico'
-  if (account.startsWith('RBC')) return 'rbc.ico'
+  if (account.startsWith('RBC')) return 'rbc.svg'
   if (account === 'Clover') return 'clover.png'
   return null
 }
