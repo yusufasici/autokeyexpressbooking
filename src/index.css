@@ -286,20 +286,20 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .budget-card-label { min-height: 36px; display: flex; align-items: flex-start; justify-content: center; font-size: 12px; line-height: 1.08; font-weight: 550; overflow-wrap: anywhere; }
 .budget-card-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; }
 .budget-card strong { font-size: 14px; line-height: 1; white-space: nowrap; }
-.budget-key-tools { background: #4a4645; }
-.budget-key-tools .budget-card-icon { color: #d4d1d1; background: #b19ca1; }
-.budget-futurprenuer { background: #592c35; }
-.budget-futurprenuer .budget-card-icon { color: #fff; background: #e53667; }
-.budget-transport { background: #613c27; }
-.budget-transport .budget-card-icon { color: #fff; background: #ff7936; }
-.budget-marketing { background: #3f4b24; }
-.budget-marketing .budget-card-icon { color: #54a940; background: #87df67; }
-.budget-food { background: #354b68; }
-.budget-food .budget-card-icon { color: #fff; background: #7298e9; }
-.budget-insurance { background: #43485a; }
-.budget-insurance .budget-card-icon { color: #fff; background: #71668d; }
-.budget-job-income { background: #5c5729; }
-.budget-job-income .budget-card-icon { color: #fff; background: #f4df8a; }
+.budget-key-tools { background: #2b3a4a; }
+.budget-key-tools .budget-card-icon { color: #fff; background: #5b8def; }
+.budget-futurprenuer { background: #3d2f4f; }
+.budget-futurprenuer .budget-card-icon { color: #fff; background: #9b6bdc; }
+.budget-transport { background: #4a3a28; }
+.budget-transport .budget-card-icon { color: #fff; background: #e8944a; }
+.budget-marketing { background: #4a2f3b; }
+.budget-marketing .budget-card-icon { color: #fff; background: #e4637f; }
+.budget-food { background: #1f4a52; }
+.budget-food .budget-card-icon { color: #fff; background: #2fb8c9; }
+.budget-insurance { background: #3a4150; }
+.budget-insurance .budget-card-icon { color: #fff; background: #8a9bb5; }
+.budget-job-income { background: #1f4a3d; }
+.budget-job-income .budget-card-icon { color: #fff; background: #42bd96; }
 .budget-entry-overlay { position: fixed; inset: 0; z-index: 40; display: flex; justify-content: center; background: var(--page); }
 .budget-entry-screen { width: min(100%, 390px); min-height: 100dvh; display: flex; flex-direction: column; background: var(--page); }
 .budget-entry-header { height: 74px; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; padding: 0 14px; }
@@ -345,9 +345,10 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .transactions-filter button { flex: 0 0 auto; padding: 7px 11px; border: 1px solid var(--line); border-radius: 15px; color: var(--subtle); background: var(--surface-raised); font-size: 10px; }
 .transactions-filter button.selected { border-color: #48a987; color: #78d9b8; background: #1b382f; }
 .transactions-summary { width: 100%; position: sticky; top: 0; z-index: 4; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; padding: 10px 10px; border: 1px solid var(--line); border-radius: 11px; color: var(--ink); background: rgba(22,34,43,.97); text-align: left; cursor: pointer; backdrop-filter: blur(12px); }
-.transactions-summary div { min-width: 0; }
+.transactions-summary div { min-width: 0; text-align: center; }
+.transactions-summary div + div { border-left: 1px solid var(--line); }
 .transactions-summary span, .transactions-summary strong { display: block; }
-.transactions-summary span { margin-bottom: 5px; color: var(--subtle); font-size: 10px; }
+.transactions-summary span { margin-bottom: 4px; color: var(--subtle); font-size: 10px; }
 .transactions-summary strong { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .transactions-summary div:nth-child(1) strong { color: #78d9b8; }
 .transactions-summary div:nth-child(2) strong { color: #f08b8e; }
