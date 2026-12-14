@@ -365,11 +365,14 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .transaction-delete-action { position: absolute; inset: 0 0 0 auto; width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; border: 0; color: #fff; background: #a63f45; font-size: 9px; }
 .transactions-row { width: 100%; display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 8px; min-height: 64px; padding: 0; border: 0; color: var(--ink); background: transparent; text-align: left; }
 .transactions-row:hover { background: var(--surface-hover); }
-.transactions-category-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: #e8d79c; background: #5c5729; }
-.transaction-transport { color: #fff; background: #613c27; }
-.transaction-marketing { color: #54a940; background: #87df67; }
-.transaction-food-drink { color: #fff; background: #7298e9; }
-.transaction-additional-key-tools { color: #d4d1d1; background: #b19ca1; }
+.transactions-category-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #42bd96; }
+.transaction-job-income { background: #42bd96; }
+.transaction-transport { background: #e8944a; }
+.transaction-marketing { background: #e4637f; }
+.transaction-food-drink { background: #2fb8c9; }
+.transaction-additional-key-tools { background: #5b8def; }
+.transaction-futurprenuer-payments { background: #9b6bdc; }
+.transaction-car-business-insurance { background: #8a9bb5; }
 .transactions-row-main { min-width: 0; }
 .transactions-row-main strong, .transactions-row-main span { display: block; }
 .transactions-row-main strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
