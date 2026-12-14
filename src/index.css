@@ -403,8 +403,8 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .transactions-calendar-grid .expense, .transactions-year-grid .expense { color: #f08b8e; }
 .transactions-year-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .transactions-year-grid > button { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 3px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); }
-.transactions-year-grid > button.today { border-color: #f2d36f; background: #f2d36f; }
-.transactions-year-grid > button.today strong { color: #2b322f; }
+.transactions-year-grid > button.today { border-color: #48a987; background: #1b382f; box-shadow: inset 0 0 0 1px #48a987; }
+.transactions-year-grid > button.today strong { color: #78d9b8; }
 .transactions-year-grid > button.selected { border-color: #48a987; background: #1b382f; }
 .transactions-year-grid strong { font-size: 14px; }
 .transactions-year-grid span { font-size: 8px; }
