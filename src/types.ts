@@ -76,10 +76,17 @@ export interface BudgetRecord {
 }
 
 export interface BackupData {
-  version: 1
+  version: 1 | 2
   exportedAt: string
   customers: Customer[]
   bookings: Booking[]
+  budgetRecords?: BudgetRecord[]
+}
+
+export interface BackupHistoryEntry {
+  id: string
+  createdAt: string
+  data: BackupData
 }
 
 export type Page = 'Dashboard' | 'Calendar' | 'Bookings' | 'Customers' | 'Reports' | 'Financials' | 'Transactions' | 'More'

@@ -6,8 +6,8 @@ import {
   Phone, Plus, Search, Settings, ShieldCheck, Trash2, Truck, Utensils, WalletCards, X, Upload
 } from 'lucide-react'
 import { parseBudgetWorkbook } from './budgetImport'
-import { deleteBudgetRecord, getBudgetRecords, getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, replaceBudgetRecords, saveBooking, saveBudgetRecord, saveCustomer, setLastBackupDate, updateBudgetRecord } from './db'
-import type { BackupData, Booking, BookingStatus, BudgetRecord, Customer, CustomerSource, ItemToolVendor, Page, ServiceType, TimeQualifier, ToolPickupRecord } from './types'
+import { deleteBudgetRecord, getBackupHistory, getBudgetRecords, getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, replaceBudgetRecords, saveBooking, saveBudgetRecord, saveCustomer, setLastBackupDate, updateBudgetRecord } from './db'
+import type { BackupData, BackupHistoryEntry, Booking, BookingStatus, BudgetRecord, Customer, CustomerSource, ItemToolVendor, Page, ServiceType, TimeQualifier, ToolPickupRecord } from './types'
 import { SERVICES, SOURCES, STATUSES } from './types'
 import { VEHICLE_MAKES, VEHICLE_MODELS } from './vehicleCatalog'
 
@@ -118,9 +118,29 @@ function errorText(error: unknown): string {
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
+
+function isBudgetRecord(value: unknown): value is BudgetRecord {
+  return isObject(value) &&
+    typeof value.id === 'string' && typeof value.date === 'string' &&
+    (value.time === undefined || typeof value.time === 'string') &&
+    (value.recordType === 'income' || value.recordType === 'expense' || value.recordType === 'refund') &&
+    typeof value.category === 'string' && typeof value.subcategory === 'string' &&
+    typeof value.account === 'string' && typeof value.amount === 'number' &&
+    Number.isFinite(value.amount) && value.amount >= 0 && typeof value.note === 'string'
+}
+
 function isBackupData(value: unknown): value is BackupData {
-  if (!isObject(value) || value.version !== 1 || typeof value.exportedAt !== 'string' ||
+  if (!isObject(value) || (value.version !== 1 && value.version !== 2) || typeof value.exportedAt !== 'string' ||
     !Array.isArray(value.customers) || !Array.isArray(value.bookings)) return false
+  if (value.version === 2) {
+    if (!Array.isArray(value.budgetRecords) || !value.budgetRecords.every(isBudgetRecord)) return false
+    const budgetIds = new Set<string>()
+    if (!value.budgetRecords.every(record => {
+      if (budgetIds.has(record.id)) return false
+      budgetIds.add(record.id)
+      return true
+    })) return false
+  }
   const customers = value.customers
   const bookings = value.bookings
   const customerIds = new Set<string>()
@@ -161,6 +181,7 @@ export default function App() {
   const [toolPickups, setToolPickups] = useState<ToolPickupRecord[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [budgetRecords, setBudgetRecords] = useState<BudgetRecord[]>([])
+  const [backupHistory, setBackupHistory] = useState<BackupHistoryEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
@@ -179,11 +200,13 @@ export default function App() {
 
   const reload = async () => {
     try {
-      const [data, budgetData] = await Promise.all([getRecords(), getBudgetRecords()])
+      const [data, budgetData, history] = await Promise.all([getRecords(), getBudgetRecords(), getBackupHistory()])
       setCustomers(data.customers.sort((a, b) => a.name.localeCompare(b.name)))
       setBookings(data.bookings.sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)))
       setToolPickups(data.toolPickups.sort((a, b) => `${a.appointmentDate} ${a.appointmentTime}`.localeCompare(`${b.appointmentDate} ${b.appointmentTime}`)))
       setBudgetRecords(budgetData)
+      setBackupHistory(history)
+      if (history[0]) setLastBackup(history[0].createdAt)
       setError('')
     } catch (reason) {
       setError(errorText(reason))
@@ -372,7 +395,13 @@ export default function App() {
     } catch (reason) { setError(errorText(reason)) }
   }
   async function exportBackup() {
-    const data: BackupData = { version: 1, exportedAt: new Date().toISOString(), customers, bookings }
+    const data: BackupData = {
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      customers,
+      bookings,
+      budgetRecords: await getBudgetRecords()
+    }
     downloadFile(`autokey-express-backup-${today}.json`, JSON.stringify(data, null, 2), 'application/json')
     const savedAt = new Date().toISOString()
     try { await setLastBackupDate(savedAt) } catch (reason) { setError(errorText(reason)) }
@@ -387,6 +416,7 @@ export default function App() {
       if (!isBackupData(data)) {
         throw new Error('This file is not a valid AutoKey Express backup.')
       }
+
       await replaceAllData(data)
       await reload()
       await setLastBackupDate(data.exportedAt)
@@ -394,6 +424,37 @@ export default function App() {
       setToast('Backup restored')
       setError('')
     } catch (reason) { setError(errorText(reason)) }
+  }
+
+  async function saveBackupToFiles(entry: BackupHistoryEntry) {
+    const file = new File(
+      [JSON.stringify(entry.data, null, 2)],
+      `autokey-express-backup-${entry.createdAt.slice(0, 10)}.json`,
+      { type: 'application/json' }
+    )
+    try {
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        await navigator.share({ files: [file], title: 'AutoKey Express Backup' })
+      } else {
+        downloadFile(file.name, await file.text(), 'application/json')
+      }
+      setToast('Backup saved')
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === 'AbortError') return
+      setError(errorText(reason))
+    }
+  }
+
+  async function clearBudgetData() {
+    if (!window.confirm('Clear all budget records? This cannot be undone.')) return
+    try {
+      await replaceBudgetRecords([])
+      await reload()
+      setToast('Budget data cleared')
+      setError('')
+    } catch (reason) {
+      setError(errorText(reason))
+    }
   }
   useEffect(() => { void getLastBackupDate().then(setLastBackup).catch(reason => setError(errorText(reason))) }, [])
 
@@ -443,7 +504,7 @@ export default function App() {
                   setError(errorText(reason))
                 }
               }} />}
-              {page === 'More' && <MorePage lastBackup={lastBackup} onExport={exportBackup} onImport={importBackup} onUploadBudget={uploadBudgetData} onPage={setPage} />}
+              {page === 'More' && <MorePage lastBackup={lastBackup} backupHistory={backupHistory} onExport={exportBackup} onImport={importBackup} onUploadBudget={uploadBudgetData} onSaveToFiles={saveBackupToFiles} onClearBudget={clearBudgetData} onPage={setPage} />}
             </>
           )}
         </div>
@@ -1677,7 +1738,16 @@ function ReportsPage({ bookings, revenue }: { bookings: Booking[]; revenue: (ite
   </div>
 }
 
-function MorePage({ lastBackup, onExport, onImport, onUploadBudget, onPage }: { lastBackup: string; onExport: () => void; onImport: (file?: File) => void; onUploadBudget: (file?: File) => void; onPage: (page: Page) => void }) {
+function MorePage({ lastBackup, backupHistory, onExport, onImport, onUploadBudget, onSaveToFiles, onClearBudget, onPage }: {
+  lastBackup: string
+  backupHistory: BackupHistoryEntry[]
+  onExport: () => void
+  onImport: (file?: File) => void
+  onUploadBudget: (file?: File) => void
+  onSaveToFiles: (entry: BackupHistoryEntry) => void
+  onClearBudget: () => void
+  onPage: (page: Page) => void
+}) {
   const morePages: { name: 'Dashboard' | 'Calendar' | 'Reports' | 'Customers'; icon: typeof LayoutDashboard; description: string }[] = [
     { name: 'Dashboard', icon: LayoutDashboard, description: 'View today’s schedule and business overview.' },
     { name: 'Calendar', icon: CalendarDays, description: 'Review appointments by month, week, or day.' },
@@ -1694,10 +1764,18 @@ function MorePage({ lastBackup, onExport, onImport, onUploadBudget, onPage }: { 
           <button className="button primary" onClick={onExport}><Download size={17} /> Export JSON backup</button>
           <label className="button secondary file-button"><Upload size={17} /> Restore from backup<input type="file" accept="application/json,.json" onChange={event => { void onImport(event.target.files?.[0]); event.target.value = '' }} /></label>
         </div>
+        {backupHistory.length > 0 && <div className="backup-history">
+          <div className="backup-history-heading"><strong>Automatic backups</strong><span>Last {backupHistory.length}</span></div>
+          {backupHistory.map(entry => <div className="backup-history-row" key={entry.id}>
+            <span>{new Date(entry.createdAt).toLocaleString('en-CA')}</span>
+            <button type="button" onClick={() => onSaveToFiles(entry)}><Upload size={14} /> Save to Files</button>
+          </div>)}
+        </div>}
       </section>
       <section className="panel settings-panel budget-upload-panel">
         <div className="settings-heading compact"><div className="settings-icon muted-icon"><FileText size={18} /></div><div><h3>Upload Budget Data</h3><p>Replace the app’s budget records with the Records sheet from your Budget workbook.</p></div></div>
         <label className="button secondary file-button"><Upload size={17} /> Select Budget workbook<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event => { void onUploadBudget(event.target.files?.[0]); event.target.value = '' }} /></label>
+        <button type="button" className="button secondary danger-button" onClick={onClearBudget}><Trash2 size={16} /> Clear Budget Data</button>
       </section>
     </div>
     <div className="more-grid">

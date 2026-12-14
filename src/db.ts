@@ -1,14 +1,16 @@
-import type { BackupData, Booking, BudgetRecord, Customer, ToolPickupRecord } from './types'
+import type { BackupData, BackupHistoryEntry, Booking, BudgetRecord, Customer, ToolPickupRecord } from './types'
 
 const DB_NAME = 'autokey-express'
-const DB_VERSION = 5
+const DB_VERSION = 6
 const CUSTOMER_STORE = 'customers'
 const BOOKING_STORE = 'bookings'
 const TOOL_PICKUP_STORE = 'toolPickups'
 const SETTINGS_STORE = 'settings'
 const BUDGET_RECORD_STORE = 'budgetRecords'
+const BACKUP_HISTORY_STORE = 'backupHistory'
 
 let databasePromise: Promise<IDBDatabase> | undefined
+let backupSnapshotQueue: Promise<void> = Promise.resolve()
 
 function toolPickupForBooking(booking: Booking): ToolPickupRecord | null {
   if (!booking.itemToolNeeded || !booking.itemToolVendor ||
@@ -62,8 +64,9 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(SETTINGS_STORE)) db.createObjectStore(SETTINGS_STORE)
       if (!db.objectStoreNames.contains(BUDGET_RECORD_STORE)) {
         db.createObjectStore(BUDGET_RECORD_STORE, { keyPath: 'id' })
-      } else {
-        request.transaction!.objectStore(BUDGET_RECORD_STORE).clear()
+      }
+      if (!db.objectStoreNames.contains(BACKUP_HISTORY_STORE)) {
+        db.createObjectStore(BACKUP_HISTORY_STORE, { keyPath: 'id' })
       }
     }
     request.onsuccess = () => {
@@ -109,6 +112,60 @@ export async function getBudgetRecords(): Promise<BudgetRecord[]> {
   return requestResult<BudgetRecord[]>(db.transaction(BUDGET_RECORD_STORE, 'readonly').objectStore(BUDGET_RECORD_STORE).getAll())
 }
 
+async function getAllBackupHistory(): Promise<BackupHistoryEntry[]> {
+  const db = await openDatabase()
+  return requestResult<BackupHistoryEntry[]>(
+    db.transaction(BACKUP_HISTORY_STORE, 'readonly').objectStore(BACKUP_HISTORY_STORE).getAll()
+  )
+}
+
+export async function getBackupHistory(): Promise<BackupHistoryEntry[]> {
+  const entries = await getAllBackupHistory()
+  return entries.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
+}
+
+async function captureBackupSnapshotNow(): Promise<void> {
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const [data, budgetRecords, history] = await Promise.all([
+    getRecords(),
+    getBudgetRecords(),
+    getAllBackupHistory()
+  ])
+  const existingToday = history.find(item => {
+    const date = new Date(item.createdAt)
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` === today
+  })
+  if (existingToday) return
+  const entry: BackupHistoryEntry = {
+    id: newId(),
+    createdAt: new Date().toISOString(),
+    data: {
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      customers: data.customers,
+      bookings: data.bookings,
+      budgetRecords
+    }
+  }
+  const db = await openDatabase()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(BACKUP_HISTORY_STORE, 'readwrite')
+    const store = transaction.objectStore(BACKUP_HISTORY_STORE)
+    store.put(entry)
+    history.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(4).forEach(item => store.delete(item.id))
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error ?? new Error('Unable to save the automatic backup.'))
+    transaction.onabort = () => reject(transaction.error ?? new Error('The automatic backup was cancelled.'))
+  })
+}
+
+function captureBackupSnapshot(): Promise<void> {
+  const operation = backupSnapshotQueue.then(captureBackupSnapshotNow)
+  backupSnapshotQueue = operation.catch(() => undefined)
+  return operation
+}
+
 export async function saveBudgetRecord(record: Omit<BudgetRecord, 'id'>): Promise<void> {
   const db = await openDatabase()
   const transaction = db.transaction(BUDGET_RECORD_STORE, 'readwrite')
@@ -118,6 +175,7 @@ export async function saveBudgetRecord(record: Omit<BudgetRecord, 'id'>): Promis
     transaction.onerror = () => reject(transaction.error ?? new Error('Unable to save this budget record.'))
     transaction.onabort = () => reject(transaction.error ?? new Error('The budget record save was cancelled.'))
   })
+  await captureBackupSnapshot()
 }
 
 export async function updateBudgetRecord(record: BudgetRecord): Promise<void> {
@@ -129,6 +187,7 @@ export async function updateBudgetRecord(record: BudgetRecord): Promise<void> {
     transaction.onerror = () => reject(transaction.error ?? new Error('Unable to update this budget record.'))
     transaction.onabort = () => reject(transaction.error ?? new Error('The budget record update was cancelled.'))
   })
+  await captureBackupSnapshot()
 }
 
 export async function deleteBudgetRecord(id: string): Promise<void> {
@@ -140,6 +199,7 @@ export async function deleteBudgetRecord(id: string): Promise<void> {
     transaction.onerror = () => reject(transaction.error ?? new Error('Unable to delete this transaction.'))
     transaction.onabort = () => reject(transaction.error ?? new Error('The transaction deletion was cancelled.'))
   })
+  await captureBackupSnapshot()
 }
 
 export async function replaceBudgetRecords(records: BudgetRecord[]): Promise<void> {
@@ -153,6 +213,7 @@ export async function replaceBudgetRecords(records: BudgetRecord[]): Promise<voi
     transaction.onerror = () => reject(transaction.error ?? new Error('Unable to replace budget records.'))
     transaction.onabort = () => reject(transaction.error ?? new Error('The budget record replacement was cancelled.'))
   })
+  await captureBackupSnapshot()
 }
 
 export async function saveBooking(booking: Booking, customer: Customer): Promise<void> {
@@ -168,6 +229,7 @@ export async function saveBooking(booking: Booking, customer: Customer): Promise
     transaction.onerror = () => reject(transaction.error ?? new Error('Unable to save this booking.'))
     transaction.onabort = () => reject(transaction.error ?? new Error('The booking save was cancelled.'))
   })
+  await captureBackupSnapshot()
 }
 
 export async function saveCustomer(customer: Customer): Promise<void> {
@@ -179,6 +241,7 @@ export async function saveCustomer(customer: Customer): Promise<void> {
     transaction.onerror = () => reject(transaction.error ?? new Error('Unable to save this customer.'))
     transaction.onabort = () => reject(transaction.error ?? new Error('The customer save was cancelled.'))
   })
+  await captureBackupSnapshot()
 }
 
 export async function deleteBooking(id: string): Promise<void> {
@@ -191,18 +254,24 @@ export async function deleteBooking(id: string): Promise<void> {
     transaction.onerror = () => reject(transaction.error ?? new Error('Unable to delete this booking.'))
     transaction.onabort = () => reject(transaction.error ?? new Error('The booking deletion was cancelled.'))
   })
+  await captureBackupSnapshot()
 }
 
 export async function replaceAllData(data: BackupData): Promise<void> {
   const db = await openDatabase()
   await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction([CUSTOMER_STORE, BOOKING_STORE, TOOL_PICKUP_STORE], 'readwrite')
+    const transaction = db.transaction([CUSTOMER_STORE, BOOKING_STORE, TOOL_PICKUP_STORE, BUDGET_RECORD_STORE], 'readwrite')
     const customers = transaction.objectStore(CUSTOMER_STORE)
     const bookings = transaction.objectStore(BOOKING_STORE)
     const toolPickups = transaction.objectStore(TOOL_PICKUP_STORE)
+    const budgetRecords = transaction.objectStore(BUDGET_RECORD_STORE)
     customers.clear()
     bookings.clear()
     toolPickups.clear()
+    if (data.budgetRecords) {
+      budgetRecords.clear()
+      data.budgetRecords.forEach(record => budgetRecords.put(record))
+    }
     data.customers.forEach(customer => customers.put(customer))
     data.bookings.forEach(booking => {
       bookings.put(booking)
@@ -213,6 +282,7 @@ export async function replaceAllData(data: BackupData): Promise<void> {
     transaction.onerror = () => reject(transaction.error ?? new Error('Unable to restore the backup.'))
     transaction.onabort = () => reject(transaction.error ?? new Error('The restore was cancelled.'))
   })
+  await captureBackupSnapshot()
 }
 
 export async function getLastBackupDate(): Promise<string> {
