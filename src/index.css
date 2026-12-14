@@ -886,3 +886,7 @@ body, .app-shell { color: var(--ink); background: var(--page); }
 .form-actions { border-color: var(--line); }
 .toast { color: #8fe0bc; border-color: #315a49; background: #182b25; }
 .toast svg { color: #78d5a8; }
+
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  body::after { content: 'Rotate your phone upright to use AutoKey Express'; position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 24px; color: var(--ink); background: var(--page); text-align: center; font-size: 16px; font-weight: 650; }
+}

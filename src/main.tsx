@@ -6,6 +6,8 @@ import './index.css'
 
 registerSW({ immediate: true })
 
+;(screen.orientation as ScreenOrientation & { lock?: (orientation: string) => Promise<void> }).lock?.('portrait').catch(() => undefined)
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />
