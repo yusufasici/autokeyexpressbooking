@@ -6,7 +6,7 @@ import {
   Phone, Plus, Search, Settings, ShieldCheck, Trash2, Truck, Utensils, WalletCards, X, Upload
 } from 'lucide-react'
 import { parseBudgetWorkbook } from './budgetImport'
-import { deleteBudgetRecord, getBackupHistory, getBudgetRecords, getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, replaceBudgetRecords, saveBooking, saveBudgetRecord, saveCustomer, setLastBackupDate, updateBudgetRecord } from './db'
+import { deleteBookingIncome, deleteBudgetRecord, getBackupHistory, getBudgetRecords, getLastBackupDate, getRecords, newId, normalizePhone, replaceAllData, replaceBudgetRecords, saveBooking, saveBookingIncome, saveBudgetRecord, saveCustomer, setLastBackupDate, updateBudgetRecord } from './db'
 import type { BackupData, BackupHistoryEntry, Booking, BookingStatus, BudgetRecord, Customer, CustomerSource, ItemToolVendor, Page, ServiceType, TimeQualifier, ToolPickupRecord } from './types'
 import { SERVICES, SOURCES, STATUSES } from './types'
 import { VEHICLE_MAKES, VEHICLE_MODELS } from './vehicleCatalog'
@@ -122,11 +122,13 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function isBudgetRecord(value: unknown): value is BudgetRecord {
   return isObject(value) &&
     typeof value.id === 'string' && typeof value.date === 'string' &&
+    (value.bookingId === undefined || typeof value.bookingId === 'string') &&
     (value.time === undefined || typeof value.time === 'string') &&
     (value.recordType === 'income' || value.recordType === 'expense' || value.recordType === 'refund') &&
     typeof value.category === 'string' && typeof value.subcategory === 'string' &&
     typeof value.account === 'string' && typeof value.amount === 'number' &&
-    Number.isFinite(value.amount) && value.amount >= 0 && typeof value.note === 'string'
+    Number.isFinite(value.amount) && value.amount >= 0 && typeof value.note === 'string' &&
+    (value.paymentType === undefined || typeof value.paymentType === 'string')
 }
 
 function isBackupData(value: unknown): value is BackupData {
@@ -182,6 +184,7 @@ export default function App() {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [budgetRecords, setBudgetRecords] = useState<BudgetRecord[]>([])
   const [backupHistory, setBackupHistory] = useState<BackupHistoryEntry[]>([])
+  const [completionBooking, setCompletionBooking] = useState<Booking | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
@@ -362,17 +365,48 @@ export default function App() {
     } catch (reason) { setError(errorText(reason)) }
   }
   async function changeStatus(booking: Booking, status: BookingStatus) {
+    if (status === 'Completed') {
+      setCompletionBooking(booking)
+      return
+    }
     const updated = { ...booking, status, updatedAt: new Date().toISOString() }
     const customer = customers.find(item => item.id === booking.customerId) ?? {
       id: booking.customerId, name: booking.customerName, phone: booking.phone, createdAt: booking.createdAt, updatedAt: new Date().toISOString()
     }
     try {
+      if (status === 'Cancelled') await deleteBookingIncome(booking.id)
       await saveBooking(updated, customer)
       await reload()
-      setToast(status === 'Completed' && !normalizePhone(booking.phone)
-        ? 'Marked completed; no phone number available for review text'
-        : `Marked ${status.toLowerCase()}`)
+      setToast(`Marked ${status.toLowerCase()}`)
     } catch (reason) { setError(errorText(reason)) }
+  }
+
+  async function completeBooking(booking: Booking, amount: number, account: string, paymentType: string) {
+    const customer = customers.find(item => item.id === booking.customerId) ?? {
+      id: booking.customerId, name: booking.customerName, phone: booking.phone,
+      createdAt: booking.createdAt, updatedAt: new Date().toISOString()
+    }
+    const now = new Date()
+    try {
+      await saveBookingIncome(booking.id, {
+        date: dateKey(now),
+        time: now.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }),
+        recordType: 'income',
+        category: 'Job Income',
+        subcategory: '',
+        account,
+        amount,
+        note: '',
+        paymentType
+      })
+      await saveBooking({ ...booking, status: 'Completed', agreedPrice: amount, updatedAt: now.toISOString() }, customer)
+      await reload()
+      setCompletionBooking(null)
+      setToast('Booking completed and transaction added')
+      setError('')
+    } catch (reason) {
+      setError(errorText(reason))
+    }
   }
   async function addCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -516,6 +550,7 @@ export default function App() {
       {modal === 'booking' && <BookingModal form={form} editing={editing} customers={customers} error={error} onChange={updateForm} onChooseCustomer={chooseCustomer} onSubmit={submitBooking} onClose={() => { setModal(''); setError('') }} />}
       {modal === 'customer' && <Modal title="Add customer" onClose={() => { setModal(''); setError('') }}><form className="form-stack" onSubmit={addCustomer}>{error && <div className="alert" role="alert">{error}</div>}<Field label="Customer name"><input name="name" autoFocus placeholder="Optional" /></Field><Field label="Phone number"><input name="phone" type="tel" placeholder="Optional" /></Field><div className="form-actions"><button type="button" className="button secondary" onClick={() => { setModal(''); setError('') }}>Cancel</button><button className="button primary">Add customer</button></div></form></Modal>}
       {selectedCustomer && <CustomerModal customer={selectedCustomer} bookings={bookings.filter(item => item.customerId === selectedCustomer.id)} onOpen={booking => { setSelectedCustomer(null); openEditBooking(booking) }} onClose={() => setSelectedCustomer(null)} />}
+      {completionBooking && <BookingCompletionModal booking={completionBooking} onSave={completeBooking} onClose={() => setCompletionBooking(null)} />}
       {toast && <div className="toast"><Check size={17} />{toast}</div>}
     </div>
   )
@@ -569,6 +604,49 @@ function accountIconClass(account: string) {
   if (account.startsWith('RBC')) return 'account-rbc'
   if (account === 'Clover') return 'account-clover'
   return 'account-na'
+}
+
+function BookingCompletionModal({ booking, onSave, onClose }: {
+  booking: Booking
+  onSave: (booking: Booking, amount: number, account: string, paymentType: string) => Promise<void>
+  onClose: () => void
+}) {
+  const [amount, setAmount] = useState(booking.agreedPrice ?? 0)
+  const [account, setAccount] = useState('')
+  const [paymentType, setPaymentType] = useState('Cash')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const accounts = BUDGET_ACCOUNT_GROUPS.flatMap(group => group.accounts)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!Number.isFinite(amount) || amount < 0) {
+      setError('Enter a valid final price.')
+      return
+    }
+    if (!account) {
+      setError('Select an account.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      await onSave(booking, amount, account, paymentType)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <Modal title="Complete booking" onClose={onClose}>
+    <form className="form-stack" onSubmit={submit}>
+      <div className="completion-booking"><strong>{customerDisplayName(booking.customerName)}</strong><span>{booking.year} {booking.make} {booking.model}</span></div>
+      <Field label="Final price" required><div className="money-input custom-price-input"><b>$</b><input type="number" min="0" step="0.01" value={amount} onChange={event => setAmount(Number(event.target.value))} required /></div></Field>
+      <Field label="Account" required><select value={account} onChange={event => setAccount(event.target.value)} required><option value="">Select account</option>{accounts.map(item => <option key={item}>{item}</option>)}</select></Field>
+      <Field label="Payment type" required><select value={paymentType} onChange={event => setPaymentType(event.target.value)} required><option>Cash</option><option>Card</option><option>E-transfer</option><option>Other</option></select></Field>
+      {error && <div className="alert" role="alert">{error}</div>}
+      <div className="form-actions"><button type="button" className="button secondary" onClick={onClose}>Cancel</button><button className="button primary" disabled={saving}>{saving ? 'Saving…' : 'Complete & add income'}</button></div>
+    </form>
+  </Modal>
 }
 
 function BudgetEntryModal({ category, onClose, onSave }: {

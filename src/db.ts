@@ -202,6 +202,41 @@ export async function deleteBudgetRecord(id: string): Promise<void> {
   await captureBackupSnapshot()
 }
 
+export async function saveBookingIncome(bookingId: string, record: Omit<BudgetRecord, 'id' | 'bookingId'>): Promise<void> {
+  const db = await openDatabase()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(BUDGET_RECORD_STORE, 'readwrite')
+    const store = transaction.objectStore(BUDGET_RECORD_STORE)
+    const request = store.getAll()
+    request.onsuccess = () => {
+      const existing = (request.result as BudgetRecord[]).find(item => item.bookingId === bookingId)
+      if (existing) store.delete(existing.id)
+      store.put({ ...record, id: existing?.id ?? newId(), bookingId })
+    }
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error ?? new Error('Unable to save this booking income.'))
+    transaction.onabort = () => reject(transaction.error ?? new Error('The booking income save was cancelled.'))
+  })
+  await captureBackupSnapshot()
+}
+
+export async function deleteBookingIncome(bookingId: string): Promise<void> {
+  const db = await openDatabase()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(BUDGET_RECORD_STORE, 'readwrite')
+    const store = transaction.objectStore(BUDGET_RECORD_STORE)
+    const request = store.getAll()
+    request.onsuccess = () => {
+      const existing = (request.result as BudgetRecord[]).find(item => item.bookingId === bookingId)
+      if (existing) store.delete(existing.id)
+    }
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error ?? new Error('Unable to delete this booking income.'))
+    transaction.onabort = () => reject(transaction.error ?? new Error('The booking income deletion was cancelled.'))
+  })
+  await captureBackupSnapshot()
+}
+
 export async function replaceBudgetRecords(records: BudgetRecord[]): Promise<void> {
   const db = await openDatabase()
   await new Promise<void>((resolve, reject) => {

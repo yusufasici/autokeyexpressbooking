@@ -65,6 +65,7 @@ export interface Customer {
 
 export interface BudgetRecord {
   id: string
+  bookingId?: string
   date: string
   time?: string
   recordType: 'income' | 'expense' | 'refund'
@@ -73,6 +74,7 @@ export interface BudgetRecord {
   account: string
   amount: number
   note: string
+  paymentType?: string
 }
 
 export interface BackupData {
