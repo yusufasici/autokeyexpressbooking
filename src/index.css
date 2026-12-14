@@ -430,24 +430,24 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .transactions-all-years { display: block; margin: 0 auto 9px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 15px; color: var(--subtle); background: var(--surface-raised); font-size: 10px; }
 .transaction-summary-overlay { position: fixed; inset: 0; z-index: 55; display: flex; justify-content: center; background: var(--page); }
 .transaction-summary-screen { width: min(100%, 390px); min-height: 100dvh; overflow-y: auto; background: var(--page); }
-.transaction-summary-header { height: 74px; display: grid; grid-template-columns: 48px 1fr 92px; align-items: center; gap: 8px; padding: 0 14px; }
-.transaction-summary-header > button { width: 44px; height: 44px; padding: 0; border: 0; color: var(--ink); background: transparent; }
+.transaction-summary-header { height: 52px; display: grid; grid-template-columns: 48px 1fr 92px; align-items: center; gap: 8px; padding: 0 14px; }
+.transaction-summary-header > button { width: 40px; height: 40px; padding: 0; border: 0; color: var(--ink); background: transparent; }
 .transaction-summary-title { color: var(--ink); text-align: center; font-size: 12px; font-weight: 650; }
 .transaction-summary-header label { position: relative; display: flex; align-items: center; }
 .transaction-summary-header select { width: 100%; appearance: none; padding: 8px 22px 8px 8px; border: 0; color: var(--ink); background: transparent; font: inherit; font-size: 12px; color-scheme: dark; }
 .transaction-summary-header select option { color: var(--ink); background: var(--surface-raised); }
 .transaction-summary-header label svg { position: absolute; right: 2px; pointer-events: none; color: #8c76b6; }
-.transaction-summary-card { margin: 25px 18px 30px; padding: 22px 16px 18px; border-radius: 20px; color: #fff; background: linear-gradient(135deg, #7569c8, #8a75dc); text-align: center; box-shadow: 0 12px 28px rgba(0,0,0,.25); }
-.transaction-summary-card > span { display: block; font-size: 14px; }
-.transaction-summary-card > strong { display: block; margin: 9px 0 19px; font-size: 35px; line-height: 1; }
+.transaction-summary-card { margin: 6px 18px 14px; padding: 12px 14px 12px; border-radius: 16px; color: #fff; background: linear-gradient(135deg, #7569c8, #8a75dc); text-align: center; box-shadow: 0 12px 28px rgba(0,0,0,.25); }
+.transaction-summary-card > span { display: block; font-size: 12px; }
+.transaction-summary-card > strong { display: block; margin: 4px 0 10px; font-size: 26px; line-height: 1; }
 .transaction-summary-card > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.transaction-summary-card > div span { padding: 8px; border-radius: 10px; background: rgba(20,28,36,.18); font-size: 12px; }
+.transaction-summary-card > div span { padding: 5px; border-radius: 9px; background: rgba(20,28,36,.18); font-size: 11px; }
 .transaction-summary-card > div span b { color: #78d9b8; }
 .transaction-summary-card > div span:last-child b { color: #f08b8e; }
 .transaction-summary-table { padding: 0 18px 28px; }
 .transaction-summary-table-head, .transaction-summary-table > div:not(.transaction-summary-table-head) { display: grid; grid-template-columns: .9fr 1fr 1fr 1fr; align-items: center; gap: 5px; }
-.transaction-summary-table-head { padding: 0 0 10px; color: var(--subtle); font-size: 10px; }
-.transaction-summary-table > div:not(.transaction-summary-table-head) { min-height: 58px; border-bottom: 1px solid var(--line); font-size: 11px; }
+.transaction-summary-table-head { padding: 0 0 6px; color: var(--subtle); font-size: 10px; }
+.transaction-summary-table > div:not(.transaction-summary-table-head) { min-height: 40px; border-bottom: 1px solid var(--line); font-size: 11px; }
 .transaction-summary-table > div:not(.transaction-summary-table-head) strong { font-size: 12px; }
 .transaction-summary-table > div:not(.transaction-summary-table-head) span:nth-child(2) { color: #78d9b8; }
 .transaction-summary-table > div:not(.transaction-summary-table-head) span:nth-child(3) { color: #f08b8e; }
