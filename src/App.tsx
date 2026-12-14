@@ -381,7 +381,7 @@ export default function App() {
     } catch (reason) { setError(errorText(reason)) }
   }
 
-  async function completeBooking(booking: Booking, amount: number, account: string, paymentType: string) {
+  async function completeBooking(booking: Booking, amount: number, account: string, subcategory: string) {
     const customer = customers.find(item => item.id === booking.customerId) ?? {
       id: booking.customerId, name: booking.customerName, phone: booking.phone,
       createdAt: booking.createdAt, updatedAt: new Date().toISOString()
@@ -393,11 +393,10 @@ export default function App() {
         time: now.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }),
         recordType: 'income',
         category: 'Job Income',
-        subcategory: '',
+        subcategory,
         account,
         amount,
-        note: '',
-        paymentType
+        note: ''
       })
       await saveBooking({ ...booking, status: 'Completed', agreedPrice: amount, updatedAt: now.toISOString() }, customer)
       await reload()
@@ -608,12 +607,12 @@ function accountIconClass(account: string) {
 
 function BookingCompletionModal({ booking, onSave, onClose }: {
   booking: Booking
-  onSave: (booking: Booking, amount: number, account: string, paymentType: string) => Promise<void>
+  onSave: (booking: Booking, amount: number, account: string, subcategory: string) => Promise<void>
   onClose: () => void
 }) {
   const [amount, setAmount] = useState(booking.agreedPrice ?? 0)
   const [account, setAccount] = useState('')
-  const [paymentType, setPaymentType] = useState('Cash')
+  const [subcategory, setSubcategory] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const accounts = BUDGET_ACCOUNT_GROUPS.flatMap(group => group.accounts)
@@ -631,7 +630,7 @@ function BookingCompletionModal({ booking, onSave, onClose }: {
     setSaving(true)
     setError('')
     try {
-      await onSave(booking, amount, account, paymentType)
+      await onSave(booking, amount, account, subcategory)
     } finally {
       setSaving(false)
     }
@@ -642,7 +641,7 @@ function BookingCompletionModal({ booking, onSave, onClose }: {
       <div className="completion-booking"><strong>{customerDisplayName(booking.customerName)}</strong><span>{booking.year} {booking.make} {booking.model}</span></div>
       <Field label="Final price" required><div className="money-input custom-price-input"><b>$</b><input type="number" min="0" step="0.01" value={amount} onChange={event => setAmount(Number(event.target.value))} required /></div></Field>
       <Field label="Account" required><select value={account} onChange={event => setAccount(event.target.value)} required><option value="">Select account</option>{accounts.map(item => <option key={item}>{item}</option>)}</select></Field>
-      <Field label="Payment type" required><select value={paymentType} onChange={event => setPaymentType(event.target.value)} required><option>Cash</option><option>Card</option><option>E-transfer</option><option>Other</option></select></Field>
+      <Field label="Subcategory"><select value={subcategory} onChange={event => setSubcategory(event.target.value)}><option value="">None</option>{BUDGET_SUBCATEGORIES['Job Income'].map(item => <option key={item}>{item}</option>)}</select></Field>
       {error && <div className="alert" role="alert">{error}</div>}
       <div className="form-actions"><button type="button" className="button secondary" onClick={onClose}>Cancel</button><button className="button primary" disabled={saving}>{saving ? 'Saving…' : 'Complete & add income'}</button></div>
     </form>
