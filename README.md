@@ -44,7 +44,7 @@ Dashboard and revenue summaries; bookings default to New and Rescheduled with ot
 
 The bookings list also offers a Google Maps shortcut on left swipe; an open swipe tray closes automatically after five seconds if no action is selected.
 
-Completing a booking saves its final price and income transaction first, then opens a prefilled review message when a phone number is available. If the messaging app does not open automatically, use the review message button shown after saving.
+Completing a booking saves its final price and income transaction first, then opens a prefilled review message when a phone number is available.
 
 The booking form uses an in-app appointment calendar that applies the selected date immediately without a separate confirmation step.
 

@@ -23,7 +23,7 @@ const statusActionIcons: Record<BookingStatus, typeof Plus> = {
   Cancelled: X,
   Rescheduled: CalendarDays
 }
-const reviewRequestMessage = 'Thanks for choosing AutoKey Express for your locksmith needs! If you’re happy with our service, we’d really appreciate a quick Google review: https://g.page/r/CXycv55inB51EBM/review'
+const reviewRequestMessage = 'Thanks for choosing AutoKey Express for your locksmith needs! If you’re happy with our service, we’d really appreciate a quick review,\n\nGoogle review: https://g.page/r/CXycv55inB51EBM/review'
 const DEFAULT_BOOKING_STATUSES = new Set<BookingStatus>(['New', 'Rescheduled'])
 
 const emptyForm = {
@@ -185,7 +185,6 @@ export default function App() {
   const [budgetRecords, setBudgetRecords] = useState<BudgetRecord[]>([])
   const [backupHistory, setBackupHistory] = useState<BackupHistoryEntry[]>([])
   const [completionBooking, setCompletionBooking] = useState<Booking | null>(null)
-  const [reviewMessageHref, setReviewMessageHref] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
@@ -404,11 +403,12 @@ export default function App() {
     const phone = normalizePhone(booking.phone)
     if (booking.status !== 'Completed' && phone) {
       const href = `sms:${phone}?body=${encodeURIComponent(reviewRequestMessage)}`
-      setReviewMessageHref(href)
+      setToast('Booking completed and transaction added')
       try {
         window.location.href = href
       } catch (reason) {
         console.error('Unable to open the review message', reason)
+        setError('Booking completed and transaction added, but the review message could not be opened.')
       }
     } else {
       setToast(booking.status !== 'Completed' ? 'Booking completed. No phone number for a review message.' : 'Booking completed and transaction added')
@@ -557,10 +557,6 @@ export default function App() {
       {modal === 'customer' && <Modal title="Add customer" onClose={() => { setModal(''); setError('') }}><form className="form-stack" onSubmit={addCustomer}>{error && <div className="alert" role="alert">{error}</div>}<Field label="Customer name"><input name="name" autoFocus placeholder="Optional" /></Field><Field label="Phone number"><input name="phone" type="tel" placeholder="Optional" /></Field><div className="form-actions"><button type="button" className="button secondary" onClick={() => { setModal(''); setError('') }}>Cancel</button><button className="button primary">Add customer</button></div></form></Modal>}
       {selectedCustomer && <CustomerModal customer={selectedCustomer} bookings={bookings.filter(item => item.customerId === selectedCustomer.id)} onOpen={booking => { setSelectedCustomer(null); openEditBooking(booking) }} onClose={() => setSelectedCustomer(null)} />}
       {completionBooking && <BookingCompletionModal booking={completionBooking} onSave={completeBooking} onClose={() => setCompletionBooking(null)} />}
-      {reviewMessageHref && <Modal title="Review message" onClose={() => setReviewMessageHref('')}>
-        <p className="muted">Booking completed and transaction added. If your messaging app did not open, use the button below.</p>
-        <div className="form-actions"><button type="button" className="button secondary" onClick={() => setReviewMessageHref('')}>Close</button><a className="button primary" href={reviewMessageHref}>Open review message</a></div>
-      </Modal>}
       {toast && <div className="toast"><Check size={17} />{toast}</div>}
     </div>
   )
