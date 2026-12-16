@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent,
 import {
   ArrowDownToLine, ArrowRight, BadgeDollarSign, Banknote, BarChart3, CalendarDays, Check,
   ChevronDown, ChevronLeft, ChevronRight, CircleSlash, Clock3, Download, FileText, Filter,
-  HandCoins, KeyRound, LayoutDashboard, MapPin, Megaphone, MessageCircle, Navigation, Package,
+  HandCoins, KeyRound, LayoutDashboard, Megaphone, MessageCircle, Navigation, Package,
   Phone, Plus, Search, Settings, ShieldCheck, Trash2, Truck, Utensils, WalletCards, X, Upload
 } from 'lucide-react'
 import { parseBudgetWorkbook } from './budgetImport'
@@ -185,6 +185,7 @@ export default function App() {
   const [budgetRecords, setBudgetRecords] = useState<BudgetRecord[]>([])
   const [backupHistory, setBackupHistory] = useState<BackupHistoryEntry[]>([])
   const [completionBooking, setCompletionBooking] = useState<Booking | null>(null)
+  const [reviewMessageHref, setReviewMessageHref] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
@@ -387,24 +388,30 @@ export default function App() {
       createdAt: booking.createdAt, updatedAt: new Date().toISOString()
     }
     const now = new Date()
-    try {
-      await saveBookingIncome(booking.id, {
-        date: dateKey(now),
-        time: now.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }),
-        recordType: 'income',
-        category: 'Job Income',
-        subcategory,
-        account,
-        amount,
-        note: ''
-      })
-      await saveBooking({ ...booking, status: 'Completed', agreedPrice: amount, updatedAt: now.toISOString() }, customer)
-      await reload()
-      setCompletionBooking(null)
-      setToast('Booking completed and transaction added')
-      setError('')
-    } catch (reason) {
-      setError(errorText(reason))
+    await saveBookingIncome(booking.id, {
+      date: dateKey(now),
+      time: now.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }),
+      recordType: 'income',
+      category: 'Job Income',
+      subcategory,
+      account,
+      amount,
+      note: ''
+    })
+    await saveBooking({ ...booking, status: 'Completed', agreedPrice: amount, updatedAt: now.toISOString() }, customer)
+    await reload()
+    setCompletionBooking(null)
+    const phone = normalizePhone(booking.phone)
+    if (booking.status !== 'Completed' && phone) {
+      const href = `sms:${phone}?body=${encodeURIComponent(reviewRequestMessage)}`
+      setReviewMessageHref(href)
+      try {
+        window.location.href = href
+      } catch (reason) {
+        console.error('Unable to open the review message', reason)
+      }
+    } else {
+      setToast(booking.status !== 'Completed' ? 'Booking completed. No phone number for a review message.' : 'Booking completed and transaction added')
     }
   }
   async function addCustomer(event: FormEvent<HTMLFormElement>) {
@@ -550,6 +557,10 @@ export default function App() {
       {modal === 'customer' && <Modal title="Add customer" onClose={() => { setModal(''); setError('') }}><form className="form-stack" onSubmit={addCustomer}>{error && <div className="alert" role="alert">{error}</div>}<Field label="Customer name"><input name="name" autoFocus placeholder="Optional" /></Field><Field label="Phone number"><input name="phone" type="tel" placeholder="Optional" /></Field><div className="form-actions"><button type="button" className="button secondary" onClick={() => { setModal(''); setError('') }}>Cancel</button><button className="button primary">Add customer</button></div></form></Modal>}
       {selectedCustomer && <CustomerModal customer={selectedCustomer} bookings={bookings.filter(item => item.customerId === selectedCustomer.id)} onOpen={booking => { setSelectedCustomer(null); openEditBooking(booking) }} onClose={() => setSelectedCustomer(null)} />}
       {completionBooking && <BookingCompletionModal booking={completionBooking} onSave={completeBooking} onClose={() => setCompletionBooking(null)} />}
+      {reviewMessageHref && <Modal title="Review message" onClose={() => setReviewMessageHref('')}>
+        <p className="muted">Booking completed and transaction added. If your messaging app did not open, use the button below.</p>
+        <div className="form-actions"><button type="button" className="button secondary" onClick={() => setReviewMessageHref('')}>Close</button><a className="button primary" href={reviewMessageHref}>Open review message</a></div>
+      </Modal>}
       {toast && <div className="toast"><Check size={17} />{toast}</div>}
     </div>
   )
@@ -631,6 +642,8 @@ function BookingCompletionModal({ booking, onSave, onClose }: {
     setError('')
     try {
       await onSave(booking, amount, account, subcategory)
+    } catch (reason) {
+      setError(errorText(reason))
     } finally {
       setSaving(false)
     }
@@ -1355,13 +1368,8 @@ function AddressAutocomplete({ value, onChange }: { value: string; onChange: (va
             className="address-suggestion-option"
             role="option"
             aria-selected="false"
-            onPointerDown={event => {
-              event.preventDefault()
-              chooseSuggestion(suggestion)
-            }}
-            onClick={event => {
-              if (event.detail === 0) chooseSuggestion(suggestion)
-            }}
+            onPointerDown={event => event.preventDefault()}
+            onClick={() => chooseSuggestion(suggestion)}
           >{suggestion.label}</button>)}
         </div>}
         {suggestions.length > 0 && <small className="address-suggestion-attribution">Powered by <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a> and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>.</small>}
@@ -1521,7 +1529,9 @@ function BookingModal({ form, editing, customers, error, onChange, onChooseCusto
     modalContentRef.current?.parentElement?.scrollTo(0, 0)
   }, [step])
   function handleStepSubmit(event: FormEvent<HTMLFormElement>) {
-    if (step < steps.length - 1) {
+    const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null
+    const saveRequested = submitter instanceof HTMLButtonElement && submitter.value === 'save'
+    if (step < steps.length - 1 && !saveRequested) {
       event.preventDefault()
       setStep(current => current + 1)
       return
@@ -1616,7 +1626,6 @@ function BookingModal({ form, editing, customers, error, onChange, onChooseCusto
         <AddressAutocomplete value={form.address} onChange={value => onChange('address', value)} />
         <div className="address-field-tools">
           <div className="address-quick-options" aria-label="Address shortcuts">{ADDRESS_PRESETS.map(preset => <button key={preset.label} type="button" className={form.address === preset.address ? 'selected' : ''} aria-pressed={form.address === preset.address} onClick={() => onChange('address', preset.address)}>{preset.label}</button>)}</div>
-          {editing && form.address.trim() && <a className="address-directions" href={googleMapsDirectionsUrl(form.address)} target="_blank" rel="noreferrer" aria-label="Open directions to the service address in Google Maps"><MapPin size={14} /> Directions</a>}
         </div>
       </div>
       <div className="form-grid appointment-grid">
@@ -1633,7 +1642,9 @@ function BookingModal({ form, editing, customers, error, onChange, onChooseCusto
       <div className="form-actions">
         <button type="button" className="button secondary" onClick={onClose}>Cancel</button>
         {step > 0 && <button type="button" className="button secondary" onClick={() => setStep(current => current - 1)}><ChevronLeft size={16} /> Back</button>}
-        <button type="submit" className="button primary">{step < steps.length - 1 ? <>Next <ArrowRight size={16} /></> : <><Check size={17} /> {editing ? 'Save changes' : 'Create booking'}</>}</button>
+        {step < steps.length - 1 && <button type="submit" className={`button ${editing ? 'secondary' : 'primary'}`} value="next">Next <ArrowRight size={16} /></button>}
+        {editing && <button type="submit" className="button primary" value="save"><Check size={17} /> Save</button>}
+        {!editing && step === steps.length - 1 && <button type="submit" className="button primary" value="create"><Check size={17} /> Create booking</button>}
       </div>
     </form>
   </Modal>
@@ -1714,7 +1725,6 @@ function BookingListItem({ booking, toolPickup, actionsOpen, onActionsOpenChange
   const phoneHref = booking.phone.trim() ? normalizePhone(booking.phone) : ''
   const callHref = phoneHref ? `tel:${phoneHref}` : ''
   const messageHref = phoneHref ? `sms:${phoneHref}` : ''
-  const reviewMessageHref = phoneHref ? `sms:${phoneHref}?body=${encodeURIComponent(reviewRequestMessage)}` : ''
   const directionsHref = booking.address.trim() ? googleMapsDirectionsUrl(booking.address) : ''
   return <div className={`booking-entry ${toolPickup ? 'has-tool-pickup' : ''}`}>
     <div className={`booking-swipe-shell ${actionsOpen ? `actions-open actions-${actionsOpen}` : ''}`} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onKeyDown={event => { if (event.key === 'Escape') onActionsOpenChange(null) }}>
@@ -1722,11 +1732,7 @@ function BookingListItem({ booking, toolPickup, actionsOpen, onActionsOpenChange
         {(actionsOpen === 'right' || actionsOpen === 'all') && visibleStatuses.map(status => {
           const Icon = statusActionIcons[status]
           const actionLabel = status === 'Completed' ? 'Done' : status === 'Cancelled' ? 'Cancel' : status
-          const prepareReviewText = actionsOpen === 'right' && status === 'Completed' && booking.status !== 'Completed' && reviewMessageHref
           const onSelectStatus = () => { onStatus(status); onActionsOpenChange(null) }
-          if (prepareReviewText) return <a key={status} className={`status-action ${statusClass(status)}`} href={reviewMessageHref} aria-label="Mark done and open review text" title="Done" onClick={onSelectStatus}>
-            <Icon size={20} aria-hidden="true" />
-          </a>
           return <button type="button" key={status} className={`status-action ${statusClass(status)} ${status === booking.status ? 'current' : ''}`} aria-label={`Set status to ${actionLabel}`} title={actionLabel} aria-pressed={status === booking.status} onClick={onSelectStatus}>
             <Icon size={20} aria-hidden="true" />
           </button>

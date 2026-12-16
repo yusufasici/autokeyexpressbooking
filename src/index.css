@@ -575,8 +575,6 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .address-autocomplete-note { margin: 0; font-size: 8px !important; }
 .address-field-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .address-quick-options { margin-top: 0; }
-.address-directions { min-height: 26px; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; border: 1px solid #a7cfc0; border-radius: 6px; color: #237b63; background: #f0f8f4; text-decoration: none; font-size: 9px; font-weight: 600; }
-.address-directions:hover { color: #1b654f; background: #e5f3ed; }
 .time-field-controls { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .9fr); gap: 6px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 5px; padding-top: 14px; border-top: 1px solid #edf0f2; }
 .form-alert { margin-bottom: 12px; }
@@ -771,8 +769,7 @@ body, .app-shell { color: var(--ink); background: var(--page); }
 .booking-filters[open] > summary, .customer-picker-option:hover, .customer-picker-option.selected,
 .price-presets button:hover, .price-presets button.selected,
 .date-quick-options button:hover, .date-quick-options button.selected,
-.address-quick-options button:hover, .address-quick-options button.selected,
-.address-directions:hover {
+.address-quick-options button:hover, .address-quick-options button.selected {
   border-color: #3d806b;
   color: #78d9b8;
   background: #1b382f;
@@ -802,9 +799,7 @@ body, .app-shell { color: var(--ink); background: var(--page); }
 .address-suggestion-option:hover, .address-suggestion-option:focus-visible { background: #1b382f; }
 .address-suggestion-message, .address-suggestion-attribution { color: #a9b5bc; }
 .address-suggestion-attribution { border-color: var(--line); }
-.address-suggestion-attribution a, .address-directions { color: #78d9b8; }
-.address-directions { border-color: #3d806b; background: #1b382f; }
-.address-directions:hover { color: #a1e9d1; background: #23483c; }
+.address-suggestion-attribution a { color: #78d9b8; }
 .appointment-date-calendar { border-color: var(--line); background: var(--surface-raised); }
 .appointment-date-month-header strong, .appointment-date-day { color: var(--ink); }
 .appointment-date-weekdays span, .appointment-date-day.outside-month { color: var(--subtle); }

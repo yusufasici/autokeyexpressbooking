@@ -40,9 +40,11 @@ Offline caching takes effect after the first successful load. If the site is upd
 
 ## Implemented
 
-Dashboard and revenue summaries; bookings default to New and Rescheduled with other statuses available by filter; booking create/edit/status with optional customer names and phone numbers; directional swipe status actions with icons; customer profiles and vehicle history; optional vehicle year (2000 onward), make-dependent model dropdowns, and custom entries; four price-range shortcuts that fill the lower bound, a single-price dropdown, and an optional editable custom agreed price; service-address shortcuts plus optional Photon/OpenStreetMap suggestions when online and a Google Maps directions link when editing a booking; half-hour appointment time selections from 9:00 AM through 10:00 PM with an optional before/after preference; month/week/day calendar; searchable and filterable bookings with date selection applied immediately; reports by status, source, and service; JSON backup/restore; CSV export; PWA manifest, icons, and service-worker caching.
+Dashboard and revenue summaries; bookings default to New and Rescheduled with other statuses available by filter; booking create/edit/status with optional customer names and phone numbers; directional swipe status actions with icons; customer profiles and vehicle history; optional vehicle year (2000 onward), make-dependent model dropdowns, and custom entries; four price-range shortcuts that fill the lower bound, a single-price dropdown, and an optional editable custom agreed price; service-address shortcuts plus optional Photon/OpenStreetMap suggestions when online; half-hour appointment time selections from 9:00 AM through 10:00 PM with an optional before/after preference; month/week/day calendar; searchable and filterable bookings with date selection applied immediately; reports by status, source, and service; JSON backup/restore; CSV export; PWA manifest, icons, and service-worker caching.
 
 The bookings list also offers a Google Maps shortcut on left swipe; an open swipe tray closes automatically after five seconds if no action is selected.
+
+Completing a booking saves its final price and income transaction first, then opens a prefilled review message when a phone number is available. If the messaging app does not open automatically, use the review message button shown after saving.
 
 The booking form uses an in-app appointment calendar that applies the selected date immediately without a separate confirmation step.
 
